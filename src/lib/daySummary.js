@@ -8,10 +8,11 @@
  * "- " bullets that read well as plain text or Markdown.
  */
 import { format } from 'date-fns';
+import { MEALS } from './meals';
 import { isVitalHabit, VITAL_SEVEN } from './habitPacks';
 
-const MEAL_ORDER = ['breakfast', 'lunch', 'snack', 'dinner'];
-const MEAL_LABELS = { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' };
+const MEAL_ORDER = MEALS.map((m) => m.id);
+const MEAL_LABELS = Object.fromEntries(MEALS.map((m) => [m.id, m.label]));
 const MOOD_LABELS = { 1: 'Rough', 2: 'Meh', 3: 'Okay', 4: 'Good', 5: 'Amazing' };
 
 const num = (n) => Math.round(Number(n) || 0).toLocaleString('en-IN');

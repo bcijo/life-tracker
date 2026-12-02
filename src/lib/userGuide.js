@@ -82,11 +82,11 @@ export const GUIDE_SECTIONS = [
         icon: 'Flame',
         color: '#f97316',
         summary: 'Log meals with several foods at once, track water, exercise and weight, and see your daily calorie balance.',
-        keywords: ['calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'nutrition'],
+        keywords: ['calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'nutrition'],
         topics: [
             {
                 title: 'Logging a meal',
-                content: "Tap + on the Calories page and choose the meal (Breakfast, Lunch, Snack or Dinner). Search for a food; you can type amounts like '2 roti' or '200 ml milk'. Pick it and set the portion. Tap 'Add another item' (or just search again) to put it on the meal's plate. When the plate is complete, tap 'Log to Lunch' (or your chosen meal) to save every item at once. Tap a plate item to change its portion, or × to remove it.",
+                content: "Tap + on the Calories page and choose the meal (Breakfast, Lunch, Snack, Dinner, Pre-workout or Post-workout). Search for a food; you can type amounts like '2 roti' or '200 ml milk'. Pick it and set the portion. Tap 'Add another item' (or just search again) to put it on the meal's plate. When the plate is complete, tap 'Log to Lunch' (or your chosen meal) to save every item at once. Tap a plate item to change its portion, or × to remove it.",
             },
             {
                 title: "When a food isn't found",
@@ -94,7 +94,7 @@ export const GUIDE_SECTIONS = [
             },
             {
                 title: "Today's Log",
-                content: "Entries are grouped into Breakfast, Lunch, Snack, Dinner, Exercise and Water, each showing the item count, macros and total. Tap a group to expand it, tap a food to see its full nutrition card, and use 'Add to <meal>' to add more to that meal.",
+                content: "Entries are grouped into Breakfast, Lunch, Snack, Dinner, Pre-workout, Post-workout, Exercise and Water, each showing the item count, macros and total. Tap a group to expand it, tap a food to see its full nutrition card, and use 'Add to <meal>' to add more to that meal.",
             },
             {
                 title: 'Saved Foods',
@@ -102,7 +102,7 @@ export const GUIDE_SECTIONS = [
             },
             {
                 title: 'Water, exercise and weight',
-                content: "Water: tap 250 ml, 500 ml, 750 ml or 1 L, or 'Custom ml'; 'Undo' removes the last drink. Exercise and Weight are tabs in the + sheet: pick an activity and duration (calories are estimated from your weight) or record today's weight.",
+                content: "Water: tap 250 ml, 500 ml, 750 ml or 1 L, or 'Custom ml'; 'Undo' removes the last drink. Exercise and Weight are tabs in the + sheet: pick an activity (Walking, Incline walk, Running or Gym) and a duration; calories are estimated from your weight using standard MET values, e.g. a 30-minute incline walk is about 6 × weight (kg) × 0.5 kcal or record today's weight.",
             },
             {
                 title: 'Calorie balance and BMR',
