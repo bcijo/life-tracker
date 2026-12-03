@@ -1,5 +1,6 @@
 import React from 'react';
 import { Utensils, Clock } from 'lucide-react';
+import { mealById, mealLabel } from '../../lib/meals';
 import { isLiquidFood, normalizeFoodName } from '../../lib/indianFoodCatalog';
 
 const MONO = "var(--font-mono)";
@@ -74,13 +75,7 @@ const FoodDetailCard = ({ item, foodCatalog = [], headerAction = null, footer = 
                         ? new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                         : null;
 
-                    const mealColors = {
-                        Breakfast: '#f59e0b',
-                        Lunch: '#10b981',
-                        Dinner: '#8b5cf6',
-                        Snacks: '#06b6d4',
-                    };
-                    const mealColor = mealColors[item.meal_type] || ACCENT;
+                    const mealColor = mealById(item.meal_type)?.color || ACCENT;
 
 
     return (
@@ -98,7 +93,7 @@ const FoodDetailCard = ({ item, foodCatalog = [], headerAction = null, footer = 
                                             border: `1px solid ${mealColor}44`,
                                         }}>
                                             <Utensils size={10} />
-                                            {badge || item.meal_type || 'Food'}
+                                            {badge || (item.meal_type ? mealLabel(item.meal_type) : 'Food')}
                                         </span>
                                         {showTime && timeString && (
                                             <span style={{ fontSize: 12, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>

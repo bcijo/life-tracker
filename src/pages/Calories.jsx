@@ -40,6 +40,8 @@ import DateDisplay from '../components/common/DateDisplay';
 import Modal from '../components/Modal';
 import SavedFoodsTab from '../components/calories/SavedFoodsTab';
 import FoodDetailCard from '../components/calories/FoodDetailCard';
+import MealPicker from '../components/calories/MealPicker';
+import { MEALS, defaultMealForNow } from '../lib/meals';
 
 const MONO = "var(--font-mono)";
 const ACCENT = '#a855f7';
@@ -52,12 +54,6 @@ const GRAM_PRESETS = [50, 100, 150, 200, 250];
 const ML_PRESETS = [100, 150, 200, 250, 500];
 const COUNT_PRESETS = [1, 2, 3, 4];
 
-const MEALS = [
-    { id: 'breakfast', label: 'Breakfast', emoji: '🌅' },
-    { id: 'lunch', label: 'Lunch', emoji: '☀️' },
-    { id: 'snack', label: 'Snack', emoji: '☕' },
-    { id: 'dinner', label: 'Dinner', emoji: '🌙' },
-];
 
 const renderVesselSvg = (vessel) => {
     switch (vessel) {
@@ -205,13 +201,7 @@ const Calories = () => {
     } = useCalories(selectedDate);
 
     /* ── Food logger state ── */
-    const [mealType, setMealType] = useState(() => {
-        const hr = new Date().getHours();
-        if (hr < 11) return 'breakfast';
-        if (hr < 16) return 'lunch';
-        if (hr < 19) return 'snack';
-        return 'dinner';
-    });
+    const [mealType, setMealType] = useState(defaultMealForNow);
     const [foodSearch, setFoodSearch] = useState('');
     const [selectedFood, setSelectedFood] = useState(null);
     const [portionMode, setPortionMode] = useState('grams'); // 'unit' | 'grams' | 'ml'
@@ -651,13 +641,9 @@ const Calories = () => {
         return days;
     }, [narrow]);
 
-    const mealOptions = useMemo(
-        () => MEALS.map((m) => ({ id: m.id, label: m.label, emoji: narrow ? undefined : m.emoji })),
-        [narrow]
-    );
     const exerciseOptions = useMemo(
-        () => COMMON_EXERCISES.map((e) => ({ id: e.name, label: e.name, emoji: e.emoji })),
-        []
+        () => COMMON_EXERCISES.map((e) => ({ id: e.name, label: narrow && e.short ? e.short : e.name, emoji: e.emoji })),
+        [narrow]
     );
 
     /* ── Derived numbers ── */
@@ -1367,14 +1353,7 @@ const Calories = () => {
 
             {mode === 'food' ? (
                 <form onSubmit={handleFoodSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <LiquidGlassSegmented
-                        options={mealOptions}
-                        value={mealType}
-                        onChange={setMealType}
-                        size="sm"
-                        fullWidth
-                        ariaLabel="Meal"
-                    />
+                    <MealPicker value={mealType} onChange={setMealType} />
 
                     <div style={{ position: 'relative' }}>
                         <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />

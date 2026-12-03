@@ -5,6 +5,8 @@ import { calculateFromPer100g } from '../../hooks/useCalories';
 import { resolveFoodUnit, isLiquidFood, normalizeFoodName } from '../../lib/indianFoodCatalog';
 import LiquidGlassSegmented from '../common/LiquidGlassSegmented';
 import Modal from '../Modal';
+import MealPicker from './MealPicker';
+import { defaultMealForNow } from '../../lib/meals';
 import FoodDetailCard from './FoodDetailCard';
 
 const MONO = "var(--font-mono)";
@@ -13,20 +15,7 @@ const AMBER = '#f59e0b';
 const GREEN = '#22c55e';
 const PROTEIN = '#818cf8';
 
-const MEALS = [
-    { id: 'breakfast', label: 'Breakfast' },
-    { id: 'lunch', label: 'Lunch' },
-    { id: 'snack', label: 'Snack' },
-    { id: 'dinner', label: 'Dinner' },
-];
-
-const defaultMeal = () => {
-    const hr = new Date().getHours();
-    if (hr < 11) return 'breakfast';
-    if (hr < 16) return 'lunch';
-    if (hr < 19) return 'snack';
-    return 'dinner';
-};
+const defaultMeal = defaultMealForNow;
 
 const inputStyle = {
     width: '100%', padding: '10px 12px', borderRadius: 12, fontSize: 14,
@@ -326,15 +315,7 @@ const SavedFoodsTab = ({ foodCatalog, onUpdateFood, onAddToToday }) => {
 
                                 <div>
                                     <span style={labelStyle}>Meal</span>
-                                    <LiquidGlassSegmented
-                                        options={MEALS}
-                                        value={meal}
-                                        onChange={setMeal}
-                                        size="sm"
-                                        fullWidth
-                                        dropdownBreakpoint={420}
-                                        ariaLabel="Meal type"
-                                    />
+                                    <MealPicker value={meal} onChange={setMeal} ariaLabel="Meal type" />
                                 </div>
 
                                 {error && <span style={{ fontSize: 12, color: 'var(--danger, #ef4444)' }}>{error}</span>}

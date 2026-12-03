@@ -244,8 +244,12 @@ export const INDIAN_FOOD_SEED = [];
  * Common Exercises with MET (Metabolic Equivalent of Task) values
  * Formula: Burned kcal = MET * weight_kg * (duration_mins / 60)
  */
+// MET values from the Compendium of Physical Activities.
+// Calories = MET × weight (kg) × hours.
 export const COMMON_EXERCISES = [
     { name: 'Walking', met: 4.3, emoji: '🚶' },
+    // Treadmill or hill walk at ~5 km/h on a 5–8% incline
+    { name: 'Incline walk', short: 'Incline', met: 6.0, emoji: '⛰️' },
     { name: 'Running', met: 8.5, emoji: '🏃' },
     { name: 'Gym', met: 5.0, emoji: '🏋️' },
 ];
