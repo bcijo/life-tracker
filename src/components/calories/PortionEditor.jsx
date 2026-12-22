@@ -27,8 +27,10 @@ const PortionEditor = ({ unitInfo, isLiquid, mode, onModeChange, amount, onAmoun
     const step = STEP[mode];
     const suffix = mode === 'ml' ? 'ml' : mode === 'grams' ? 'g' : '×';
     const bump = (dir) => {
-        const next = (parseFloat(amount) || 0) + dir * step;
-        onAmountChange(String(Math.max(step, Math.round(next * 100) / 100)));
+        const current = parseFloat(amount) || 0;
+        // Never go below one step, but don't let "−" raise an amount that's already smaller
+        const floor = dir < 0 ? Math.min(step, current) : 0;
+        onAmountChange(String(Math.max(floor, Math.round((current + dir * step) * 100) / 100)));
     };
 
     return (
