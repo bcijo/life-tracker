@@ -675,11 +675,12 @@ const Calories = () => {
         return merged.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     }, [dailySummary.intakeLogs, dailySummary.burnLogs, dailySummary.waterLogs]);
 
+    // Phones have no filter: the meal / exercise / water groups already separate things
+    const activeFilter = isPhone ? 'all' : logFilter;
     const visibleLogs = allLogs.filter((l) => {
-        if (logFilter === 'all') return true;
-        if (logFilter === 'food') return l.type === 'intake';
-        if (logFilter === 'exercise') return l.type === 'burn';
-        if (logFilter === 'water') return l.type === 'water';
+        if (activeFilter === 'food') return l.type === 'intake';
+        if (activeFilter === 'exercise') return l.type === 'burn';
+        if (activeFilter === 'water') return l.type === 'water';
         return true;
     });
 
@@ -695,7 +696,7 @@ const Calories = () => {
             { id: 'other', label: 'Other', emoji: '🍽️', items: food.filter((l) => !known.has(l.meal_type || 'snack')) },
         ];
         // On phones the main meals are always listed, so each has its own add button
-        const listEmpty = isPhone && (logFilter === 'all' || logFilter === 'food');
+        const listEmpty = isPhone;
         mealGroups.forEach((m) => {
             if (!m.items.length && !(listEmpty && MAIN_MEALS.includes(m.id))) return;
             const items = [...m.items].sort(byTimeAsc);
@@ -710,11 +711,11 @@ const Calories = () => {
             groups.push({ id: 'exercise', kind: 'burn', label: 'Exercise', items: burn, total: sum(burn, 'calories'), minutes: sum(burn, 'duration_mins') });
         }
         const water = visibleLogs.filter((l) => l.type === 'water').sort(byTimeAsc);
-        if (water.length) {
+        if (water.length || isPhone) {
             groups.push({ id: 'water', kind: 'water', label: 'Water', items: water, total: sum(water, 'amount_ml') });
         }
         return groups;
-    }, [visibleLogs, isPhone, logFilter]);
+    }, [visibleLogs, isPhone]);
 
     const toggleLogGroup = (id) => setOpenLogGroups((prev) => ({ ...prev, [id]: !prev[id] }));
 
@@ -2602,16 +2603,18 @@ const Calories = () => {
                             )}
                         </div>
 
-                        <LiquidGlassSegmented
-                            options={logOptions}
-                            value={logFilter}
-                            onChange={setLogFilter}
-                            size="sm"
-                            fullWidth
-                            dropdownBreakpoint={420}
-                            dropdownLabel="Filter:"
-                            ariaLabel="Filter log"
-                        />
+                        {!isPhone && (
+                            <LiquidGlassSegmented
+                                options={logOptions}
+                                value={logFilter}
+                                onChange={setLogFilter}
+                                size="sm"
+                                fullWidth
+                                dropdownBreakpoint={420}
+                                dropdownLabel="Filter:"
+                                ariaLabel="Filter log"
+                            />
+                        )}
 
                         {logGroups.length === 0 ? (
                             <div style={{ margin: 0, padding: '36px 16px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
@@ -2646,7 +2649,7 @@ const Calories = () => {
                                         : g.kind === 'burn'
                                             ? `${count} session${count === 1 ? '' : 's'}${g.minutes ? ` · ${fmt(g.minutes)} min` : ''}`
                                             : `${count} drink${count === 1 ? '' : 's'}`;
-                                    const totalLabel = isEmpty ? '' : g.kind === 'water'
+                                    const totalLabel = isEmpty && g.kind !== 'water' ? '' : g.kind === 'water'
                                         ? (g.total >= 1000 ? `${(g.total / 1000).toFixed(1)} L` : `${fmt(g.total)} ml`)
                                         : `${g.kind === 'burn' ? '+' : ''}${fmt(g.total)}`;
                                     return (
@@ -2688,6 +2691,10 @@ const Calories = () => {
                                             {addable ? (
                                                 <button type="button" className="cal-log-quick-add" onClick={addToGroup} aria-label={`Add to ${g.label}`}>
                                                     <Plus size={18} />
+                                                </button>
+                                            ) : isPhone && g.kind === 'water' ? (
+                                                <button type="button" className="cal-log-quick-add is-water" onClick={() => handleQuickWater(250)} aria-label="Add 250 ml of water">
+                                                    +250
                                                 </button>
                                             ) : isPhone ? <span className="cal-log-quick-add is-spacer" aria-hidden="true" /> : null}
                                             </div>
@@ -3988,7 +3995,7 @@ const Calories = () => {
                 .cal-log-group-row { display: flex; align-items: center; gap: 4px; }
                 .cal-log-quick-add {
                     flex-shrink: 0;
-                    width: 40px;
+                    width: 46px;
                     height: 40px;
                     display: flex;
                     align-items: center;
@@ -4000,6 +4007,7 @@ const Calories = () => {
                     cursor: pointer;
                 }
                 .cal-log-quick-add.is-spacer { border: none; background: none; }
+                .cal-log-quick-add.is-water { color: #06b6d4; font-family: var(--font-mono); font-size: 12px; font-weight: 800; }
                 .cal-log-add-main {
                     display: inline-flex;
                     align-items: center;
@@ -4148,8 +4156,8 @@ const Calories = () => {
                 @media (max-width: 1099px) {
                     .cal-col-left, .cal-col-right { display: contents; }
                     .cal-card-nutrition { order: 1; }
-                    .cal-card-water { order: 2; }
-                    .cal-card-log { order: 3; }
+                    .cal-card-log { order: 2; }
+                    .cal-card-water { order: 3; }
                 }
 
                 /* Desktop: two balanced columns */
