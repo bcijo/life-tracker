@@ -107,6 +107,7 @@ const card = {
 };
 
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-IN');
+const MAIN_MEALS = ['breakfast', 'lunch', 'snack', 'dinner'];
 
 function useIsNarrow(max = 520) {
     const query = `(max-width: ${max}px)`;
@@ -693,8 +694,10 @@ const Calories = () => {
             ...MEALS.map((m) => ({ ...m, items: food.filter((l) => (l.meal_type || 'snack') === m.id) })),
             { id: 'other', label: 'Other', emoji: '🍽️', items: food.filter((l) => !known.has(l.meal_type || 'snack')) },
         ];
+        // On phones the main meals are always listed, so each has its own add button
+        const listEmpty = isPhone && (logFilter === 'all' || logFilter === 'food');
         mealGroups.forEach((m) => {
-            if (!m.items.length) return;
+            if (!m.items.length && !(listEmpty && MAIN_MEALS.includes(m.id))) return;
             const items = [...m.items].sort(byTimeAsc);
             groups.push({
                 id: m.id, kind: 'meal', label: m.label, emoji: m.emoji, items,
@@ -711,7 +714,7 @@ const Calories = () => {
             groups.push({ id: 'water', kind: 'water', label: 'Water', items: water, total: sum(water, 'amount_ml') });
         }
         return groups;
-    }, [visibleLogs]);
+    }, [visibleLogs, isPhone, logFilter]);
 
     const toggleLogGroup = (id) => setOpenLogGroups((prev) => ({ ...prev, [id]: !prev[id] }));
 
@@ -720,6 +723,9 @@ const Calories = () => {
         setMode('food');
         setShowAddModal(true);
     };
+
+    // General "Add": food, with the meal guessed from the time of day
+    const openAdd = () => openAddForMeal(defaultMealForNow());
 
     const logOptions = [
         { id: 'all', label: 'All', count: allLogs.length },
@@ -2585,9 +2591,15 @@ const Calories = () => {
                     >
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
                             <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>Today's Log</h2>
-                            <span style={{ fontFamily: MONO, fontSize: 12, color: 'var(--text-muted)' }}>
-                                {fmt(totalIntake)} in · {fmt(exerciseBurn)} out
-                            </span>
+                            {isPhone ? (
+                                <button type="button" className="btn-primary cal-log-add-main" onClick={openAdd}>
+                                    <Plus size={16} /> Add
+                                </button>
+                            ) : (
+                                <span style={{ fontFamily: MONO, fontSize: 12, color: 'var(--text-muted)' }}>
+                                    {fmt(totalIntake)} in · {fmt(exerciseBurn)} out
+                                </span>
+                            )}
                         </div>
 
                         <LiquidGlassSegmented
@@ -2601,7 +2613,7 @@ const Calories = () => {
                             ariaLabel="Filter log"
                         />
 
-                        {visibleLogs.length === 0 ? (
+                        {logGroups.length === 0 ? (
                             <div style={{ margin: 0, padding: '36px 16px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
                                 <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
                                     Nothing logged for this day.
@@ -2622,21 +2634,29 @@ const Calories = () => {
                                     const tint = g.kind === 'water' ? '#06b6d4' : g.kind === 'burn' ? AMBER : ACCENT;
                                     const GroupIcon = g.kind === 'water' ? Droplets : g.kind === 'burn' ? Dumbbell : null;
                                     const count = g.items.length;
-                                    const subtitle = g.kind === 'meal'
-                                        ? `${count} item${count === 1 ? '' : 's'} · P${Math.round(g.protein)} C${Math.round(g.carbs)} F${Math.round(g.fat)}`
+                                    const isEmpty = count === 0;
+                                    const addable = isPhone && g.id !== 'other' && g.id !== 'water';
+                                    const addToGroup = () => {
+                                        if (g.kind === 'burn') { setMode('exercise'); setShowAddModal(true); }
+                                        else openAddForMeal(g.id);
+                                    };
+                                    const macros = `P${Math.round(g.protein)} · C${Math.round(g.carbs)} · F${Math.round(g.fat)}`;
+                                    const subtitle = isEmpty ? 'Nothing yet' : g.kind === 'meal'
+                                        ? (isPhone ? macros : `${count} item${count === 1 ? '' : 's'} · ${macros}`)
                                         : g.kind === 'burn'
                                             ? `${count} session${count === 1 ? '' : 's'}${g.minutes ? ` · ${fmt(g.minutes)} min` : ''}`
                                             : `${count} drink${count === 1 ? '' : 's'}`;
-                                    const totalLabel = g.kind === 'water'
+                                    const totalLabel = isEmpty ? '' : g.kind === 'water'
                                         ? (g.total >= 1000 ? `${(g.total / 1000).toFixed(1)} L` : `${fmt(g.total)} ml`)
                                         : `${g.kind === 'burn' ? '+' : ''}${fmt(g.total)}`;
                                     return (
-                                        <div key={g.id} className={`cal-log-group ${isOpen ? 'is-open' : ''}`}>
+                                        <div key={g.id} className={`cal-log-group ${isOpen ? 'is-open' : ''} ${isEmpty ? 'is-empty' : ''}`}>
+                                            <div className="cal-log-group-row">
                                             <button
                                                 type="button"
                                                 className="cal-log-group-head"
-                                                onClick={() => toggleLogGroup(g.id)}
-                                                aria-expanded={isOpen}
+                                                onClick={() => (isEmpty ? addToGroup() : toggleLogGroup(g.id))}
+                                                aria-expanded={isEmpty ? undefined : isOpen}
                                             >
                                                 <div style={{
                                                     width: 36, height: 36, borderRadius: 11, flexShrink: 0,
@@ -2656,13 +2676,21 @@ const Calories = () => {
                                                     color: g.kind === 'water' ? '#06b6d4' : g.kind === 'burn' ? AMBER : 'var(--text-primary)',
                                                 }}>
                                                     {totalLabel}
-                                                    {g.kind !== 'water' && <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 3 }}>kcal</span>}
+                                                    {g.kind !== 'water' && !isEmpty && <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 3 }}>kcal</span>}
                                                 </span>
-                                                <ChevronDown
-                                                    size={16}
-                                                    style={{ color: 'var(--text-muted)', flexShrink: 0, transition: 'transform 0.2s ease', transform: isOpen ? 'rotate(180deg)' : 'none' }}
-                                                />
+                                                {!isEmpty && (
+                                                    <ChevronDown
+                                                        size={16}
+                                                        style={{ color: 'var(--text-muted)', flexShrink: 0, transition: 'transform 0.2s ease', transform: isOpen ? 'rotate(180deg)' : 'none' }}
+                                                    />
+                                                )}
                                             </button>
+                                            {addable ? (
+                                                <button type="button" className="cal-log-quick-add" onClick={addToGroup} aria-label={`Add to ${g.label}`}>
+                                                    <Plus size={18} />
+                                                </button>
+                                            ) : isPhone ? <span className="cal-log-quick-add is-spacer" aria-hidden="true" /> : null}
+                                            </div>
                                             <AnimatePresence initial={false}>
                                                 {isOpen && (
                                                     <motion.div
@@ -2677,7 +2705,7 @@ const Calories = () => {
                                                             <AnimatePresence initial={false}>
                                                                 {g.items.map(renderLogRow)}
                                                             </AnimatePresence>
-                                                            {g.kind === 'meal' && g.id !== 'other' && (
+                                                            {!isPhone && g.kind === 'meal' && g.id !== 'other' && (
                                                                 <button
                                                                     type="button"
                                                                     className="cal-log-group-add"
@@ -3488,17 +3516,20 @@ const Calories = () => {
                 document.body
             )}
 
-            {/* Circular Floating Add Action Button */}
-            <motion.button
-                whileHover={{ scale: 1.08 }}
-                whileTap={{ scale: 0.92 }}
-                onClick={() => setShowAddModal(true)}
-                title="Add Food, Exercise, or Weight"
-                aria-label="Add Log Entry"
-                className="fab-add-calorie"
-            >
-                <Plus size={26} strokeWidth={2.8} />
-            </motion.button>
+            {/* Floating add button for larger screens. On phones it covered numbers
+                and log rows, so the add buttons live in the log instead. */}
+            {!isPhone && (
+                <motion.button
+                    whileHover={{ scale: 1.08 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => setShowAddModal(true)}
+                    title="Add Food, Exercise, or Weight"
+                    aria-label="Add Log Entry"
+                    className="fab-add-calorie"
+                >
+                    <Plus size={26} strokeWidth={2.8} />
+                </motion.button>
+            )}
 
             <style>{`
                 .spin { animation: cal-spin 1s linear infinite; }
@@ -3954,8 +3985,36 @@ const Calories = () => {
                     border-bottom: 1px solid var(--border-subtle);
                 }
                 .cal-log-group:last-child { border-bottom: none; }
+                .cal-log-group-row { display: flex; align-items: center; gap: 4px; }
+                .cal-log-quick-add {
+                    flex-shrink: 0;
+                    width: 40px;
+                    height: 40px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    border-radius: 12px;
+                    border: 1px solid var(--border-subtle);
+                    background: var(--surface-input);
+                    color: var(--accent-primary);
+                    cursor: pointer;
+                }
+                .cal-log-quick-add.is-spacer { border: none; background: none; }
+                .cal-log-add-main {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    height: 40px;
+                    padding: 0 16px;
+                    font-size: 14px;
+                }
+                .cal-log-group.is-empty .cal-log-group-head > div:first-child { opacity: 0.6; }
+                @media (max-width: 359px) {
+                    .cal-log-group-head > svg { display: none; }
+                }
                 .cal-log-group-head {
-                    width: 100%;
+                    flex: 1;
+                    min-width: 0;
                     display: flex;
                     align-items: center;
                     gap: 12px;
