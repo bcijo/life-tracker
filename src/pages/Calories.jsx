@@ -41,6 +41,7 @@ import Modal from '../components/Modal';
 import SavedFoodsTab from '../components/calories/SavedFoodsTab';
 import FoodDetailCard from '../components/calories/FoodDetailCard';
 import MealPicker from '../components/calories/MealPicker';
+import DateStepper from '../components/calories/DateStepper';
 import { MEALS, defaultMealForNow } from '../lib/meals';
 
 const MONO = "var(--font-mono)";
@@ -2091,79 +2092,98 @@ const Calories = () => {
     /* ═══════════════ RENDER ═══════════════ */
     return (
         <div className="page-container cal-page" style={{ maxWidth: 1080, margin: '0 auto', width: '100%' }}>
-            {/* Header */}
-            <motion.header
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, gap: 12, flexWrap: 'wrap' }}
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, ease: 'easeOut' }}
-            >
-                <div>
-                    <DateDisplay date={parseISO(selectedDate)} />
-                    <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)' }}>
-                        Calories
-                    </h1>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
-                        Intake, burn, weight & macros
-                    </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <motion.button
-                        whileTap={{ scale: 0.92 }}
-                        onClick={() => { setMode('weight'); setShowAddModal(true); }}
-                        aria-label="Track weight"
-                        style={{
-                            height: 36, padding: '0 12px', borderRadius: 12, display: 'flex',
-                            alignItems: 'center', gap: 6, cursor: 'pointer',
-                            background: mode === 'weight' ? 'rgba(59,130,246,0.18)' : 'var(--surface-input, rgba(255,255,255,0.04))',
-                            border: mode === 'weight' ? '1px solid #3b82f6' : '1px solid var(--border-subtle)',
-                            color: mode === 'weight' ? '#3b82f6' : 'var(--text-secondary)',
-                            fontSize: 12, fontWeight: 700,
-                        }}
-                    >
-                        <Scale size={15} />
-                        <span style={{ fontFamily: MONO }}>
-                            {todayWeightLog ? todayWeightLog.weight_kg : currentWeight}
+            {/* Header. Phones get a single row so the numbers start near the top */}
+            {isPhone ? (
+                <header className="cal-header-compact">
+                    <h1>Calories</h1>
+                    <div className="cal-header-actions">
+                        <button type="button" onClick={() => { setMode('weight'); setShowAddModal(true); }} aria-label="Track weight">
+                            <Scale size={16} />
+                            <span style={{ fontFamily: MONO }}>{todayWeightLog ? todayWeightLog.weight_kg : currentWeight}</span>
+                            <small>kg</small>
+                        </button>
+                        <button type="button" onClick={openBmr} aria-label="BMR and water goal settings">
+                            <Settings2 size={17} />
+                        </button>
+                        <button type="button" onClick={() => setShowAnalytics(true)} aria-label="Weekly analytics">
+                            <TrendingUp size={17} style={{ color: ACCENT }} />
+                        </button>
+                    </div>
+                </header>
+            ) : (
+                <motion.header
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, gap: 12, flexWrap: 'wrap' }}
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4, ease: 'easeOut' }}
+                >
+                    <div>
+                        <DateDisplay date={parseISO(selectedDate)} />
+                        <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)' }}>
+                            Calories
+                        </h1>
+                        <span style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
+                            Intake, burn, weight & macros
                         </span>
-                        <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>kg</span>
-                    </motion.button>
-                    <motion.button
-                        whileTap={{ scale: 0.92 }}
-                        onClick={openBmr}
-                        aria-label="Edit BMR settings"
-                        style={{
-                            height: 36, padding: '0 12px', borderRadius: 12, display: 'flex',
-                            alignItems: 'center', gap: 7, cursor: 'pointer',
-                            background: 'var(--surface-input, rgba(255,255,255,0.04))',
-                            border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)',
-                            fontSize: 12, fontWeight: 700,
-                        }}
-                    >
-                        <Settings2 size={15} />
-                        <span style={{ fontFamily: MONO }}>{fmt(expectedBmr)}</span>
-                        <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>BMR</span>
-                    </motion.button>
-                    <motion.button
-                        whileTap={{ scale: 0.92 }}
-                        onClick={() => setShowAnalytics(true)}
-                        aria-label="Weekly analytics"
-                        style={{
-                            height: 36, padding: '0 12px', borderRadius: 12, display: 'flex',
-                            alignItems: 'center', gap: 6, cursor: 'pointer',
-                            background: showAnalytics ? 'rgba(168,85,247,0.18)' : 'var(--surface-input, rgba(255,255,255,0.04))',
-                            border: showAnalytics ? '1px solid var(--accent, #a855f7)' : '1px solid var(--border-subtle)',
-                            color: showAnalytics ? 'var(--accent, #a855f7)' : 'var(--text-secondary)',
-                            fontSize: 12, fontWeight: 700,
-                        }}
-                    >
-                        <TrendingUp size={15} style={{ color: ACCENT }} />
-                        <span>Analytics</span>
-                    </motion.button>
-                </div>
-            </motion.header>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <motion.button
+                            whileTap={{ scale: 0.92 }}
+                            onClick={() => { setMode('weight'); setShowAddModal(true); }}
+                            aria-label="Track weight"
+                            style={{
+                                height: 36, padding: '0 12px', borderRadius: 12, display: 'flex',
+                                alignItems: 'center', gap: 6, cursor: 'pointer',
+                                background: mode === 'weight' ? 'rgba(59,130,246,0.18)' : 'var(--surface-input, rgba(255,255,255,0.04))',
+                                border: mode === 'weight' ? '1px solid #3b82f6' : '1px solid var(--border-subtle)',
+                                color: mode === 'weight' ? '#3b82f6' : 'var(--text-secondary)',
+                                fontSize: 12, fontWeight: 700,
+                            }}
+                        >
+                            <Scale size={15} />
+                            <span style={{ fontFamily: MONO }}>
+                                {todayWeightLog ? todayWeightLog.weight_kg : currentWeight}
+                            </span>
+                            <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>kg</span>
+                        </motion.button>
+                        <motion.button
+                            whileTap={{ scale: 0.92 }}
+                            onClick={openBmr}
+                            aria-label="Edit BMR settings"
+                            style={{
+                                height: 36, padding: '0 12px', borderRadius: 12, display: 'flex',
+                                alignItems: 'center', gap: 7, cursor: 'pointer',
+                                background: 'var(--surface-input, rgba(255,255,255,0.04))',
+                                border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)',
+                                fontSize: 12, fontWeight: 700,
+                            }}
+                        >
+                            <Settings2 size={15} />
+                            <span style={{ fontFamily: MONO }}>{fmt(expectedBmr)}</span>
+                            <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>BMR</span>
+                        </motion.button>
+                        <motion.button
+                            whileTap={{ scale: 0.92 }}
+                            onClick={() => setShowAnalytics(true)}
+                            aria-label="Weekly analytics"
+                            style={{
+                                height: 36, padding: '0 12px', borderRadius: 12, display: 'flex',
+                                alignItems: 'center', gap: 6, cursor: 'pointer',
+                                background: showAnalytics ? 'rgba(168,85,247,0.18)' : 'var(--surface-input, rgba(255,255,255,0.04))',
+                                border: showAnalytics ? '1px solid var(--accent, #a855f7)' : '1px solid var(--border-subtle)',
+                                color: showAnalytics ? 'var(--accent, #a855f7)' : 'var(--text-secondary)',
+                                fontSize: 12, fontWeight: 700,
+                            }}
+                        >
+                            <TrendingUp size={15} style={{ color: ACCENT }} />
+                            <span>Analytics</span>
+                        </motion.button>
+                    </div>
+                </motion.header>
+            )}
 
             {/* View tabs */}
-            <div style={{ marginBottom: 14 }}>
+            <div className="cal-view-tabs" style={{ marginBottom: isPhone ? 10 : 14 }}>
                 <LiquidGlassSegmented
                     options={[
                         { id: 'today', label: 'Tracker' },
@@ -2185,18 +2205,22 @@ const Calories = () => {
                 />
             )}
 
-            {/* Glass date strip */}
-            <div style={{ marginBottom: 18, display: view === 'saved' ? 'none' : undefined }}>
-                <LiquidGlassSegmented
-                    options={dateOptions}
-                    value={selectedDate}
-                    onChange={setSelectedDate}
-                    size="sm"
-                    fullWidth
-                    dropdownBreakpoint={520}
-                    dropdownLabel="Date:"
-                    ariaLabel="Select day"
-                />
+            {/* Day picker: a stepper on phones, the glass strip on larger screens */}
+            <div style={{ marginBottom: isPhone ? 12 : 18, display: view === 'saved' ? 'none' : undefined }}>
+                {isPhone ? (
+                    <DateStepper value={selectedDate} days={dateOptions.map((d) => d.id)} onChange={setSelectedDate} />
+                ) : (
+                    <LiquidGlassSegmented
+                        options={dateOptions}
+                        value={selectedDate}
+                        onChange={setSelectedDate}
+                        size="sm"
+                        fullWidth
+                        dropdownBreakpoint={520}
+                        dropdownLabel="Date:"
+                        ariaLabel="Select day"
+                    />
+                )}
             </div>
 
             <div className="cal-layout" style={{ display: view === 'saved' ? 'none' : undefined }}>
@@ -3890,6 +3914,40 @@ const Calories = () => {
                 }
                 .cal-row-btn:last-child { border-bottom: none; }
                 .cal-row-btn:hover { background: var(--surface-input); }
+
+                /* ── Compact phone header ── */
+                .cal-header-compact {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    margin-bottom: 10px;
+                }
+                .cal-header-compact h1 {
+                    margin: 0;
+                    font-size: 24px;
+                    font-weight: 800;
+                    letter-spacing: -0.02em;
+                    color: var(--text-primary);
+                }
+                .cal-header-actions { display: flex; gap: 6px; }
+                .cal-header-actions button {
+                    height: 40px;
+                    min-width: 40px;
+                    padding: 0 10px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 5px;
+                    border-radius: 12px;
+                    border: 1px solid var(--border-subtle);
+                    background: var(--surface-input);
+                    color: var(--text-secondary);
+                    font-size: 13px;
+                    font-weight: 700;
+                    cursor: pointer;
+                }
+                .cal-header-actions small { font-size: 11px; font-weight: 600; color: var(--text-muted); }
 
                 /* ── Add sheet ── */
                 .cal-logger { display: flex; flex-direction: column; gap: 14px; }
