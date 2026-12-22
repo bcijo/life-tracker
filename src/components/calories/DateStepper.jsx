@@ -29,6 +29,11 @@ const DateStepper = ({ value, days, onChange }) => {
             <button type="button" onClick={() => onChange(days[i + 1])} disabled={i < 0 || i >= days.length - 1} aria-label="Next day">
                 <ChevronRight size={18} />
             </button>
+            {!day.isToday && (
+                <button type="button" className="cal-stepper-today" onClick={() => onChange(days[days.length - 1])}>
+                    Today
+                </button>
+            )}
             <style>{`
                 .cal-stepper {
                     display: flex;
@@ -51,6 +56,18 @@ const DateStepper = ({ value, days, onChange }) => {
                     cursor: pointer;
                 }
                 .cal-stepper > button:disabled { opacity: 0.25; cursor: default; }
+                .cal-stepper > button.cal-stepper-today {
+                    width: auto;
+                    height: 34px;
+                    margin-right: 5px;
+                    padding: 0 12px;
+                    border-radius: 10px;
+                    background: var(--accent-gradient);
+                    color: #fff;
+                    font: inherit;
+                    font-size: 12px;
+                    font-weight: 800;
+                }
                 .cal-stepper-mid {
                     position: relative;
                     flex: 1;

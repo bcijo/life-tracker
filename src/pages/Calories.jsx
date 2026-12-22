@@ -43,6 +43,7 @@ import FoodDetailCard from '../components/calories/FoodDetailCard';
 import MealPicker from '../components/calories/MealPicker';
 import DateStepper from '../components/calories/DateStepper';
 import UndoToast from '../components/calories/UndoToast';
+import { describeDay } from '../lib/dayLabel';
 import { MEALS, defaultMealForNow } from '../lib/meals';
 
 const MONO = "var(--font-mono)";
@@ -172,6 +173,25 @@ const Calories = () => {
     // Same breakpoint at which pop-ups become bottom sheets
     const isPhone = useIsNarrow(639);
     const [selectedDate, setSelectedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+    const [todayStr, setTodayStr] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+    const day = describeDay(selectedDate);
+
+    // The installed app can stay open overnight. When the date changes, move
+    // "today" along so new entries don't quietly land on yesterday.
+    useEffect(() => {
+        const check = () => {
+            const now = format(new Date(), 'yyyy-MM-dd');
+            if (now === todayStr) return;
+            setTodayStr(now);
+            setSelectedDate((d) => (d === todayStr ? now : d));
+        };
+        document.addEventListener('visibilitychange', check);
+        window.addEventListener('focus', check);
+        return () => {
+            document.removeEventListener('visibilitychange', check);
+            window.removeEventListener('focus', check);
+        };
+    }, [todayStr]);
     const [mode, setMode] = useState('food'); // 'food' | 'exercise' | 'weight'
     const [logFilter, setLogFilter] = useState('all');
     // Which meal / exercise / water groups are expanded in Today's Log
@@ -707,7 +727,7 @@ const Calories = () => {
             });
         }
         return days;
-    }, [narrow]);
+    }, [narrow, todayStr]);
 
     const exerciseOptions = useMemo(
         () => COMMON_EXERCISES.map((e) => ({ id: e.name, label: narrow && e.short ? e.short : e.name, emoji: e.emoji })),
@@ -896,7 +916,7 @@ const Calories = () => {
         const res = await logDailyWeight({ weight_kg: val, date: selectedDate });
         setWeightSaving(false);
         if (!res?.error) {
-            setWeightFeedback(`Logged ${val} kg for ${selectedDate === format(new Date(), 'yyyy-MM-dd') ? 'today' : selectedDate}`);
+            setWeightFeedback(`Logged ${val} kg for ${day.isToday || day.isYesterday ? day.name.toLowerCase() : day.short}`);
             setTimeout(() => {
                 setShowAddModal(false);
             }, 600);
@@ -1429,6 +1449,12 @@ const Calories = () => {
                 </div>
             )}
 
+            {!day.isToday && !isSearching && (
+                <div className="cal-past-note">
+                    Adding to <strong>{day.isYesterday ? 'yesterday' : day.name}</strong> ({day.short}), not today
+                </div>
+            )}
+
             {mode === 'food' ? (
                 <form onSubmit={handleFoodSubmit} className="cal-food-form">
                     {!isPhone && <MealPicker value={mealType} onChange={setMealType} />}
@@ -1946,7 +1972,7 @@ const Calories = () => {
                             </div>
                             <div>
                                 <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
-                                    {selectedDate === format(new Date(), 'yyyy-MM-dd') ? "Today's Weigh-in" : `Weigh-in for ${selectedDate}`}
+                                    {day.name}'s Weigh-in
                                 </span>
                                 <span style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO }}>
                                     {todayWeightLog ? `Logged: ${todayWeightLog.weight_kg} kg` : `Current: ${currentWeight} kg`}
@@ -2674,7 +2700,7 @@ const Calories = () => {
                         transition={{ delay: 0.15, type: 'spring', stiffness: 300, damping: 25 }}
                     >
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>Today's Log</h2>
+                            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>{day.name}'s Log</h2>
                             {isPhone ? (
                                 <button type="button" className="btn-primary cal-log-add-main" onClick={openAdd}>
                                     <Plus size={16} /> Add
@@ -4010,6 +4036,15 @@ const Calories = () => {
                 .cal-header-actions small { font-size: 11px; font-weight: 600; color: var(--text-muted); }
 
                 /* ── Add sheet ── */
+                .cal-past-note {
+                    flex-shrink: 0;
+                    padding: 8px 12px;
+                    border-radius: 10px;
+                    border: 1px solid var(--warning);
+                    background: var(--warning-bg);
+                    color: var(--text-primary);
+                    font-size: 13px;
+                }
                 .cal-logger { display: flex; flex-direction: column; gap: 14px; }
                 .cal-food-form { display: flex; flex-direction: column; gap: 12px; }
                 .cal-search { position: relative; flex-shrink: 0; }
