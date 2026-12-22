@@ -166,6 +166,8 @@ const Label = ({ children, style }) => (
 
 const Calories = () => {
     const narrow = useIsNarrow(520);
+    // Same breakpoint at which pop-ups become bottom sheets
+    const isPhone = useIsNarrow(639);
     const [selectedDate, setSelectedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
     const [mode, setMode] = useState('food'); // 'food' | 'exercise' | 'weight'
     const [logFilter, setLogFilter] = useState('all');
@@ -618,6 +620,11 @@ const Calories = () => {
         setShowAddModal(false);
         setOpenLogGroups((prev) => ({ ...prev, [meal]: true }));
     };
+
+    /* On phones the food sheet is full height, and searching takes it over */
+    const phoneFoodSheet = isPhone && mode === 'food';
+    const isSearching = Boolean(foodSearch.trim()) && !selectedFood;
+    const hideTypeTabs = phoneFoodSheet && (isSearching || Boolean(selectedFood));
 
     const weight = Number(bmrSettings.weight_kg) || 70;
     const activeExercise = COMMON_EXERCISES.find((e) => e.name === exerciseType) || COMMON_EXERCISES[0];
@@ -1337,25 +1344,29 @@ const Calories = () => {
 
     /* ── Add Entry Logger (Rendered inside Add Modal) ── */
     const renderLogger = () => (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <LiquidGlassSegmented
-                options={[
-                    { id: 'food', label: 'Food', icon: Utensils, color: ACCENT },
-                    { id: 'exercise', label: 'Exercise', icon: Dumbbell, color: AMBER },
-                    { id: 'weight', label: 'Weight', icon: Scale, color: '#3b82f6' },
-                ]}
-                value={mode}
-                onChange={setMode}
-                size="md"
-                fullWidth
-                ariaLabel="Log type"
-            />
+        <div className={`cal-logger ${phoneFoodSheet ? 'is-sheet' : ''} ${isSearching ? 'is-searching' : ''}`}>
+            {!hideTypeTabs && (
+                <div className="cal-logger-tabs">
+                    <LiquidGlassSegmented
+                        options={[
+                            { id: 'food', label: 'Food', icon: Utensils, color: ACCENT },
+                            { id: 'exercise', label: 'Exercise', icon: Dumbbell, color: AMBER },
+                            { id: 'weight', label: 'Weight', icon: Scale, color: '#3b82f6' },
+                        ]}
+                        value={mode}
+                        onChange={setMode}
+                        size="md"
+                        fullWidth
+                        ariaLabel="Log type"
+                    />
+                </div>
+            )}
 
             {mode === 'food' ? (
-                <form onSubmit={handleFoodSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <MealPicker value={mealType} onChange={setMealType} />
+                <form onSubmit={handleFoodSubmit} className="cal-food-form">
+                    {!isPhone && <MealPicker value={mealType} onChange={setMealType} />}
 
-                    <div style={{ position: 'relative' }}>
+                    <div className={`cal-search ${hideTypeTabs ? 'is-top' : ''}`}>
                         <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                         <input
                             ref={foodSearchRef}
@@ -1368,7 +1379,10 @@ const Calories = () => {
                                 setLookupError('');
                                 setFeedback('');
                             }}
-                            placeholder={plateItems.length > 0 ? 'Add another item, e.g. dal, curd' : 'Search food or count, e.g. 2 roti, boiled egg'}
+                            placeholder={plateItems.length > 0
+                                ? 'Add another item'
+                                : isPhone ? 'Search food, e.g. 2 roti' : 'Search food or count, e.g. 2 roti, boiled egg'}
+                            enterKeyHint="search"
                             className="surface-input"
                             style={{ ...inputStyle, paddingLeft: 40, paddingRight: 38 }}
                         />
@@ -1387,6 +1401,8 @@ const Calories = () => {
                             </button>
                         )}
                     </div>
+
+                    {isPhone && !isSearching && <MealPicker value={mealType} onChange={setMealType} row />}
 
                     {!foodSearch.trim() && !selectedFood && (
                         <div className="cal-fallback-links" style={{ justifyContent: 'flex-end', marginTop: -4 }}>
@@ -1414,6 +1430,7 @@ const Calories = () => {
                             foodSearch.trim() ? (
                                 <motion.div
                                     key="results"
+                                    className="cal-results"
                                     initial={{ opacity: 0, y: 4 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0 }}
@@ -1717,7 +1734,7 @@ const Calories = () => {
                         )}
                     </AnimatePresence>
 
-                    {plateItems.length > 0 && (
+                    {plateItems.length > 0 && !(phoneFoodSheet && isSearching) && (
                         <div className="cal-plate">
                             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '4px 8px', flexWrap: 'wrap' }}>
                                 <Label style={{ whiteSpace: 'nowrap' }}>{mealLabel} plate · {plateItems.length} item{plateItems.length === 1 ? '' : 's'}</Label>
@@ -1765,7 +1782,7 @@ const Calories = () => {
                         </div>
                     )}
 
-                    {plateItems.length > 0 && (
+                    {plateItems.length > 0 && !(phoneFoodSheet && isSearching) && (
                         <div className="cal-plate-footer">
                                 <button
                                     type="button"
@@ -2686,7 +2703,9 @@ const Calories = () => {
             <Modal
                 isOpen={showAddModal}
                 onClose={closeAddModal}
-                title={mode === 'food' ? 'Add Food Intake' : mode === 'exercise' ? 'Log Exercise' : 'Record Weight'}
+                title={phoneFoodSheet ? undefined : mode === 'food' ? 'Add Food Intake' : mode === 'exercise' ? 'Log Exercise' : 'Record Weight'}
+                ariaLabel={mode === 'food' ? 'Add Food Intake' : undefined}
+                fill={phoneFoodSheet}
                 maxWidth="520px"
             >
                 {renderLogger()}
@@ -3833,6 +3852,25 @@ const Calories = () => {
                 }
                 .cal-row-btn:last-child { border-bottom: none; }
                 .cal-row-btn:hover { background: var(--surface-input); }
+
+                /* ── Add sheet ── */
+                .cal-logger { display: flex; flex-direction: column; gap: 14px; }
+                .cal-food-form { display: flex; flex-direction: column; gap: 12px; }
+                .cal-search { position: relative; flex-shrink: 0; }
+
+                /* Phones: full-height sheet. Leave room for the close button on the first row */
+                .cal-logger.is-sheet { flex: 1 0 auto; gap: 12px; }
+                .cal-logger.is-sheet .cal-logger-tabs,
+                .cal-logger.is-sheet .cal-search.is-top { margin-right: 44px; }
+                .cal-logger.is-sheet .cal-food-form { flex: 1 0 auto; }
+                .cal-logger.is-sheet .cal-plate-footer { margin-top: auto; }
+                /* While searching, only the result list scrolls and it gets all spare height */
+                .cal-logger.is-sheet.is-searching,
+                .cal-logger.is-sheet.is-searching .cal-food-form,
+                .cal-logger.is-sheet.is-searching .cal-results { flex: 1 1 0; min-height: 0; }
+                .cal-logger.is-sheet.is-searching .cal-results { display: flex; flex-direction: column; }
+                .cal-logger.is-sheet.is-searching .cal-results-scroll { flex: 1 1 0; min-height: 56px; max-height: none; }
+                .cal-logger.is-sheet.is-searching .cal-fallback { flex-shrink: 0; margin-top: auto; padding-top: 8px; }
 
                 .cal-results-scroll {
                     max-height: min(264px, calc(var(--app-vh, 1vh) * 34));

@@ -1,12 +1,22 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { MEALS } from '../../lib/meals';
 
 /**
- * Meal chooser: a 3 × 2 grid of chips on phones, one row on wider screens.
- * Fits all six meals without truncating labels.
+ * Meal chooser. By default a 3 × 2 grid of chips (one row on wider screens).
+ * With `row`, a single swipeable line that keeps the selected meal in view,
+ * for places where height matters.
  */
-const MealPicker = ({ value, onChange, ariaLabel = 'Meal' }) => (
-    <div className="meal-picker" role="radiogroup" aria-label={ariaLabel}>
+const MealPicker = ({ value, onChange, ariaLabel = 'Meal', row = false }) => {
+    const ref = useRef(null);
+
+    useEffect(() => {
+        const box = ref.current;
+        const chip = box?.querySelector('[aria-checked="true"]');
+        if (row && chip) box.scrollLeft = chip.offsetLeft - (box.clientWidth - chip.clientWidth) / 2;
+    }, [value, row]);
+
+    return (
+    <div ref={ref} className={`meal-picker ${row ? 'is-row' : ''}`} role="radiogroup" aria-label={ariaLabel}>
         {MEALS.map((m) => {
             const active = value === m.id;
             return (
@@ -60,8 +70,20 @@ const MealPicker = ({ value, onChange, ariaLabel = 'Meal' }) => (
                 text-overflow: ellipsis;
                 white-space: nowrap;
             }
+            .meal-picker.is-row {
+                display: flex;
+                flex-shrink: 0;
+                position: relative;
+                overflow-x: auto;
+                scrollbar-width: none;
+                margin: 0 calc(-1 * var(--modal-pad-x, 0px));
+                padding: 0 var(--modal-pad-x, 0px);
+            }
+            .meal-picker.is-row::-webkit-scrollbar { display: none; }
+            .meal-picker.is-row .meal-chip { flex: 0 0 auto; padding: 0 14px; height: 40px; }
         `}</style>
     </div>
-);
+    );
+};
 
 export default MealPicker;
