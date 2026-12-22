@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format, subDays, parseISO } from 'date-fns';
@@ -41,6 +41,10 @@ import Modal from '../components/Modal';
 import SavedFoodsTab from '../components/calories/SavedFoodsTab';
 import FoodDetailCard from '../components/calories/FoodDetailCard';
 import MealPicker from '../components/calories/MealPicker';
+import DateStepper from '../components/calories/DateStepper';
+import UndoToast from '../components/calories/UndoToast';
+import PortionEditor from '../components/calories/PortionEditor';
+import { describeDay } from '../lib/dayLabel';
 import { MEALS, defaultMealForNow } from '../lib/meals';
 
 const MONO = "var(--font-mono)";
@@ -50,9 +54,6 @@ const GREEN = '#22c55e';
 const FIBER_COLOR = '#ec4899';
 const SUGAR_COLOR = '#f43f5e';
 
-const GRAM_PRESETS = [50, 100, 150, 200, 250];
-const ML_PRESETS = [100, 150, 200, 250, 500];
-const COUNT_PRESETS = [1, 2, 3, 4];
 
 
 const renderVesselSvg = (vessel) => {
@@ -107,6 +108,7 @@ const card = {
 };
 
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-IN');
+const MAIN_MEALS = ['breakfast', 'lunch', 'snack', 'dinner'];
 
 function useIsNarrow(max = 520) {
     const query = `(max-width: ${max}px)`;
@@ -166,7 +168,28 @@ const Label = ({ children, style }) => (
 
 const Calories = () => {
     const narrow = useIsNarrow(520);
+    // Same breakpoint at which pop-ups become bottom sheets
+    const isPhone = useIsNarrow(639);
     const [selectedDate, setSelectedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+    const [todayStr, setTodayStr] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+    const day = describeDay(selectedDate);
+
+    // The installed app can stay open overnight. When the date changes, move
+    // "today" along so new entries don't quietly land on yesterday.
+    useEffect(() => {
+        const check = () => {
+            const now = format(new Date(), 'yyyy-MM-dd');
+            if (now === todayStr) return;
+            setTodayStr(now);
+            setSelectedDate((d) => (d === todayStr ? now : d));
+        };
+        document.addEventListener('visibilitychange', check);
+        window.addEventListener('focus', check);
+        return () => {
+            document.removeEventListener('visibilitychange', check);
+            window.removeEventListener('focus', check);
+        };
+    }, [todayStr]);
     const [mode, setMode] = useState('food'); // 'food' | 'exercise' | 'weight'
     const [logFilter, setLogFilter] = useState('all');
     // Which meal / exercise / water groups are expanded in Today's Log
@@ -190,9 +213,8 @@ const Calories = () => {
         updateSavedFood,
         addFoodIntake,
         addExerciseBurn,
-        deleteCalorieLog,
+        stashLog,
         addWater,
-        deleteWaterLog,
         undoLastWater,
         logDailyWeight,
         deleteDailyWeight,
@@ -289,6 +311,65 @@ const Calories = () => {
     /* ── BMR modal ── */
     const [showBmr, setShowBmr] = useState(false);
     const [bmrForm, setBmrForm] = useState(bmrSettings);
+
+    /* ── Delete with Undo: entries leave the screen at once, and are deleted
+       from the database only after the Undo message has gone ── */
+    const [undo, setUndo] = useState(null); // { message, onUndo }
+    const pendingDelete = useRef(null);
+    const undoTimer = useRef(null);
+
+    const flushPendingDelete = useCallback(() => {
+        const pending = pendingDelete.current;
+        pendingDelete.current = null;
+        pending?.commit();
+    }, []);
+
+    const showUndo = (message, onUndo) => {
+        clearTimeout(undoTimer.current);
+        setUndo({
+            message,
+            onUndo: () => {
+                clearTimeout(undoTimer.current);
+                setUndo(null);
+                onUndo();
+            },
+        });
+        undoTimer.current = setTimeout(() => {
+            flushPendingDelete();
+            setUndo(null);
+        }, 6000);
+    };
+
+    const removeEntry = (item) => {
+        flushPendingDelete(); // only one delete can be waiting at a time
+        const stash = stashLog(item.id);
+        if (!stash) return;
+        pendingDelete.current = stash;
+        showUndo(`Removed ${item.name}`, () => {
+            pendingDelete.current = null;
+            stash.restore();
+        });
+    };
+
+    const clearWeight = async () => {
+        const previous = todayWeightLog;
+        if (!previous) return;
+        flushPendingDelete();
+        await deleteDailyWeight(selectedDate);
+        showUndo(`Removed weigh-in ${previous.weight_kg} kg`, () => {
+            logDailyWeight({ weight_kg: previous.weight_kg, date: previous.date, note: previous.note || '' });
+        });
+    };
+
+    // Leaving the page finishes any waiting delete
+    useEffect(() => {
+        window.addEventListener('pagehide', flushPendingDelete);
+        return () => {
+            window.removeEventListener('pagehide', flushPendingDelete);
+            clearTimeout(undoTimer.current);
+            flushPendingDelete();
+        };
+    }, [flushPendingDelete]);
 
     /* ── Water tracker state ── */
     const [customWaterInput, setCustomWaterInput] = useState('');
@@ -486,7 +567,7 @@ const Calories = () => {
         if (s === 'scan' || s === 'photo' || s === 'vision') {
             return (
                 <span style={{
-                    fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 5,
+                    fontSize: 11, fontWeight: 700, padding: '1px 5px', borderRadius: 5,
                     background: 'rgba(16,185,129,0.14)', color: '#10b981', letterSpacing: '0.03em',
                     display: 'inline-flex', alignItems: 'center', lineHeight: 1.3, gap: 3,
                 }}>
@@ -497,7 +578,7 @@ const Calories = () => {
         if (s === 'manual') {
             return (
                 <span style={{
-                    fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 5,
+                    fontSize: 11, fontWeight: 700, padding: '1px 5px', borderRadius: 5,
                     background: 'rgba(168,85,247,0.14)', color: ACCENT, letterSpacing: '0.03em',
                     display: 'inline-flex', alignItems: 'center', lineHeight: 1.3,
                 }}>
@@ -508,7 +589,7 @@ const Calories = () => {
         if (s === 'web' || s === 'web_search') {
             return (
                 <span style={{
-                    fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 5,
+                    fontSize: 11, fontWeight: 700, padding: '1px 5px', borderRadius: 5,
                     background: 'rgba(6,182,212,0.14)', color: '#06b6d4', letterSpacing: '0.03em',
                     display: 'inline-flex', alignItems: 'center', lineHeight: 1.3,
                 }}>
@@ -531,6 +612,27 @@ const Calories = () => {
         }
         return Math.max(0, parseFloat(gramsInput) || 0);
     }, [selectedFood, portionMode, countInput, gramsInput, mlInput, unitInfo]);
+
+    const selectedIsLiquid = Boolean(selectedFood && (unitInfo.isLiquid || selectedFood.is_liquid || isLiquidFood(selectedFood)));
+    // Switching the measure keeps roughly the same quantity
+    const changePortionMode = (next) => {
+        if (next === 'ml') {
+            const ml = portionMode === 'unit'
+                ? Math.round((parseFloat(countInput) || 1) * unitInfo.gramsPerUnit)
+                : Math.round(parseFloat(gramsInput) || 200);
+            setMlInput(String(ml || 200));
+        } else if (next === 'grams') {
+            const g = portionMode === 'unit'
+                ? Math.round((parseFloat(countInput) || 1) * unitInfo.gramsPerUnit)
+                : Math.round(parseFloat(mlInput) || 150);
+            setGramsInput(String(g || 150));
+        } else {
+            const base = portionMode === 'ml' ? parseFloat(mlInput) : parseFloat(gramsInput);
+            const count = Math.max(0.5, Math.round(((base || unitInfo.gramsPerUnit) / (unitInfo.gramsPerUnit || 100)) * 2) / 2);
+            setCountInput(String(count));
+        }
+        setPortionMode(next);
+    };
 
     const livePreview = useMemo(
         () => (selectedFood ? calculateFromPer100g(selectedFood, effectiveGrams) : null),
@@ -619,6 +721,11 @@ const Calories = () => {
         setOpenLogGroups((prev) => ({ ...prev, [meal]: true }));
     };
 
+    /* On phones the food sheet is full height, and searching takes it over */
+    const phoneFoodSheet = isPhone && mode === 'food';
+    const isSearching = Boolean(foodSearch.trim()) && !selectedFood;
+    const hideTypeTabs = phoneFoodSheet && (isSearching || Boolean(selectedFood));
+
     const weight = Number(bmrSettings.weight_kg) || 70;
     const activeExercise = COMMON_EXERCISES.find((e) => e.name === exerciseType) || COMMON_EXERCISES[0];
     const autoCalories = Math.round(activeExercise.met * weight * ((parseFloat(exerciseDuration) || 0) / 60));
@@ -639,7 +746,7 @@ const Calories = () => {
             });
         }
         return days;
-    }, [narrow]);
+    }, [narrow, todayStr]);
 
     const exerciseOptions = useMemo(
         () => COMMON_EXERCISES.map((e) => ({ id: e.name, label: narrow && e.short ? e.short : e.name, emoji: e.emoji })),
@@ -667,11 +774,12 @@ const Calories = () => {
         return merged.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     }, [dailySummary.intakeLogs, dailySummary.burnLogs, dailySummary.waterLogs]);
 
+    // Phones have no filter: the meal / exercise / water groups already separate things
+    const activeFilter = isPhone ? 'all' : logFilter;
     const visibleLogs = allLogs.filter((l) => {
-        if (logFilter === 'all') return true;
-        if (logFilter === 'food') return l.type === 'intake';
-        if (logFilter === 'exercise') return l.type === 'burn';
-        if (logFilter === 'water') return l.type === 'water';
+        if (activeFilter === 'food') return l.type === 'intake';
+        if (activeFilter === 'exercise') return l.type === 'burn';
+        if (activeFilter === 'water') return l.type === 'water';
         return true;
     });
 
@@ -686,8 +794,10 @@ const Calories = () => {
             ...MEALS.map((m) => ({ ...m, items: food.filter((l) => (l.meal_type || 'snack') === m.id) })),
             { id: 'other', label: 'Other', emoji: '🍽️', items: food.filter((l) => !known.has(l.meal_type || 'snack')) },
         ];
+        // On phones the main meals are always listed, so each has its own add button
+        const listEmpty = isPhone;
         mealGroups.forEach((m) => {
-            if (!m.items.length) return;
+            if (!m.items.length && !(listEmpty && MAIN_MEALS.includes(m.id))) return;
             const items = [...m.items].sort(byTimeAsc);
             groups.push({
                 id: m.id, kind: 'meal', label: m.label, emoji: m.emoji, items,
@@ -700,11 +810,11 @@ const Calories = () => {
             groups.push({ id: 'exercise', kind: 'burn', label: 'Exercise', items: burn, total: sum(burn, 'calories'), minutes: sum(burn, 'duration_mins') });
         }
         const water = visibleLogs.filter((l) => l.type === 'water').sort(byTimeAsc);
-        if (water.length) {
+        if (water.length || isPhone) {
             groups.push({ id: 'water', kind: 'water', label: 'Water', items: water, total: sum(water, 'amount_ml') });
         }
         return groups;
-    }, [visibleLogs]);
+    }, [visibleLogs, isPhone]);
 
     const toggleLogGroup = (id) => setOpenLogGroups((prev) => ({ ...prev, [id]: !prev[id] }));
 
@@ -713,6 +823,9 @@ const Calories = () => {
         setMode('food');
         setShowAddModal(true);
     };
+
+    // General "Add": food, with the meal guessed from the time of day
+    const openAdd = () => openAddForMeal(defaultMealForNow());
 
     const logOptions = [
         { id: 'all', label: 'All', count: allLogs.length },
@@ -746,17 +859,17 @@ const Calories = () => {
             setGramsInput(String(pq.grams));
             setMlInput(String(pq.grams));
             setCountInput('1');
+        } else if (info.isCountable) {
+            setPortionMode('unit');
+            setCountInput('1');
+            setGramsInput(String(info.gramsPerUnit));
+            setMlInput(String(info.gramsPerUnit));
         } else if (info.isLiquid || food.is_liquid || isLiquidFood(food)) {
             setPortionMode('ml');
             const defaultMl = info.gramsPerUnit || 200;
             setMlInput(String(defaultMl));
             setGramsInput(String(defaultMl));
             setCountInput('1');
-        } else if (info.isCountable) {
-            setPortionMode('unit');
-            setCountInput('1');
-            setGramsInput(String(info.gramsPerUnit));
-            setMlInput(String(info.gramsPerUnit));
         } else {
             setPortionMode('grams');
             setCountInput('1');
@@ -822,7 +935,7 @@ const Calories = () => {
         const res = await logDailyWeight({ weight_kg: val, date: selectedDate });
         setWeightSaving(false);
         if (!res?.error) {
-            setWeightFeedback(`Logged ${val} kg for ${selectedDate === format(new Date(), 'yyyy-MM-dd') ? 'today' : selectedDate}`);
+            setWeightFeedback(`Logged ${val} kg for ${day.isToday || day.isYesterday ? day.name.toLowerCase() : day.short}`);
             setTimeout(() => {
                 setShowAddModal(false);
             }, 600);
@@ -893,12 +1006,12 @@ const Calories = () => {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                             <span style={{ width: 6, height: 6, borderRadius: '50%', background: avgWeekNet > 0 ? AMBER : GREEN }} />
-                            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Net Calories</span>
+                            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Net Calories</span>
                         </div>
                         <div style={{ fontFamily: MONO, fontSize: 18, fontWeight: 800, color: avgWeekNet > 0 ? AMBER : GREEN }}>
-                            {avgWeekNet > 0 ? `+${fmt(avgWeekNet)}` : fmt(avgWeekNet)}<span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 2 }}>kcal</span>
+                            {avgWeekNet > 0 ? `+${fmt(avgWeekNet)}` : fmt(avgWeekNet)}<span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 2 }}>kcal</span>
                         </div>
-                        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                             {avgWeekNet > 0 ? 'Surplus / day' : 'Deficit / day'}
                         </span>
                     </div>
@@ -907,12 +1020,12 @@ const Calories = () => {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                             <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#818cf8', boxShadow: '0 0 6px #818cf8' }} />
-                            <span style={{ fontSize: 10, fontWeight: 700, color: '#818cf8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>★ Protein</span>
+                            <span style={{ fontSize: 11, fontWeight: 700, color: '#818cf8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>★ Protein</span>
                         </div>
                         <div style={{ fontFamily: MONO, fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>
-                            {avgWeekProtein}<span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 1 }}>g</span>
+                            {avgWeekProtein}<span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 1 }}>g</span>
                         </div>
-                        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                             ~{Math.round(avgWeekProtein * 4)} kcal/day
                         </span>
                     </div>
@@ -921,12 +1034,12 @@ const Calories = () => {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                             <span style={{ width: 6, height: 6, borderRadius: '50%', background: SUGAR_COLOR, boxShadow: `0 0 6px ${SUGAR_COLOR}` }} />
-                            <span style={{ fontSize: 10, fontWeight: 700, color: SUGAR_COLOR, textTransform: 'uppercase', letterSpacing: '0.04em' }}>★ Sugar</span>
+                            <span style={{ fontSize: 11, fontWeight: 700, color: SUGAR_COLOR, textTransform: 'uppercase', letterSpacing: '0.04em' }}>★ Sugar</span>
                         </div>
                         <div style={{ fontFamily: MONO, fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>
-                            {avgWeekSugar}<span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 1 }}>g</span>
+                            {avgWeekSugar}<span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 1 }}>g</span>
                         </div>
-                        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                             ~{Math.round(avgWeekSugar * 4)} kcal/day
                         </span>
                     </div>
@@ -1012,9 +1125,9 @@ const Calories = () => {
                                     <span style={{ width: 6, height: 6, borderRadius: '50%', background: tab.color }} />
                                     <span>{tab.label}</span>
                                     {tab.isPrimary && (
-                                        <span style={{ fontSize: 9, opacity: 0.85 }}>★</span>
+                                        <span style={{ fontSize: 11, opacity: 0.85 }}>★</span>
                                     )}
-                                    <span style={{ fontFamily: MONO, fontSize: 10, opacity: 0.8, marginLeft: 2 }}>{tab.val}g</span>
+                                    <span style={{ fontFamily: MONO, fontSize: 11, opacity: 0.8, marginLeft: 2 }}>{tab.val}g</span>
                                 </button>
                             );
                         })}
@@ -1035,8 +1148,8 @@ const Calories = () => {
                                         <stop offset="95%" stopColor={AMBER} stopOpacity={0.0} />
                                     </linearGradient>
                                 </defs>
-                                <XAxis dataKey="dayLabel" stroke="var(--text-muted)" fontSize={10} tickLine={false} axisLine={false} />
-                                <YAxis stroke="var(--text-muted)" fontSize={10} tickLine={false} axisLine={false} />
+                                <XAxis dataKey="dayLabel" stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} />
+                                <YAxis stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} />
                                 <Tooltip
                                     cursor={{ stroke: 'var(--border-subtle)', strokeDasharray: '3 3' }}
                                     content={({ active, payload, label }) => {
@@ -1092,21 +1205,21 @@ const Calories = () => {
                                                     <div style={{
                                                         flex: 1, padding: '3px 6px', borderRadius: 7,
                                                         background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.25)',
-                                                        fontSize: 10, color: '#818cf8', fontWeight: 700, fontFamily: MONO, textAlign: 'center',
+                                                        fontSize: 11, color: '#818cf8', fontWeight: 700, fontFamily: MONO, textAlign: 'center',
                                                     }}>
                                                         P: {dayData.protein || 0}g
                                                     </div>
                                                     <div style={{
                                                         flex: 1, padding: '3px 6px', borderRadius: 7,
                                                         background: 'rgba(244,63,94,0.12)', border: '1px solid rgba(244,63,94,0.25)',
-                                                        fontSize: 10, color: SUGAR_COLOR, fontWeight: 700, fontFamily: MONO, textAlign: 'center',
+                                                        fontSize: 11, color: SUGAR_COLOR, fontWeight: 700, fontFamily: MONO, textAlign: 'center',
                                                     }}>
                                                         Sugar: {dayData.sugar || 0}g
                                                     </div>
                                                 </div>
 
                                                 {/* Carbs, Fat, Fiber */}
-                                                <div style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: MONO, marginTop: 4, textAlign: 'center' }}>
+                                                <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO, marginTop: 4, textAlign: 'center' }}>
                                                     C {Math.round(dayData.carbs || 0)}g · F {Math.round(dayData.fat || 0)}g · Fib {Math.round(dayData.fiber || 0)}g
                                                 </div>
                                             </div>
@@ -1143,8 +1256,8 @@ const Calories = () => {
                                         <stop offset="95%" stopColor={currentNutrient.color} stopOpacity={0.0} />
                                     </linearGradient>
                                 </defs>
-                                <XAxis dataKey="dayLabel" stroke="var(--text-muted)" fontSize={10} tickLine={false} axisLine={false} />
-                                <YAxis stroke="var(--text-muted)" fontSize={10} tickLine={false} axisLine={false} unit="g" />
+                                <XAxis dataKey="dayLabel" stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} />
+                                <YAxis stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} unit="g" />
                                 <Tooltip
                                     cursor={{ stroke: 'var(--border-subtle)', strokeDasharray: '3 3' }}
                                     content={({ active, payload, label }) => {
@@ -1172,7 +1285,7 @@ const Calories = () => {
                                                 <div style={{
                                                     marginTop: 6, paddingTop: 5,
                                                     borderTop: '1px solid var(--border-subtle)',
-                                                    display: 'flex', gap: 8, fontSize: 10, color: 'var(--text-muted)', fontFamily: MONO,
+                                                    display: 'flex', gap: 8, fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO,
                                                 }}>
                                                     <span>Day Intake: {dayData.intake || 0} kcal</span>
                                                     <span>Net: {dayData.net > 0 ? `+${dayData.net}` : dayData.net} kcal</span>
@@ -1202,10 +1315,10 @@ const Calories = () => {
                                         <stop offset="95%" stopColor="#06b6d4" stopOpacity={0.0} />
                                     </linearGradient>
                                 </defs>
-                                <XAxis dataKey="dayLabel" stroke="var(--text-muted)" fontSize={10} tickLine={false} axisLine={false} />
+                                <XAxis dataKey="dayLabel" stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} />
                                 <YAxis
                                     stroke="var(--text-muted)"
-                                    fontSize={10}
+                                    fontSize={11}
                                     tickLine={false}
                                     axisLine={false}
                                     unit="L"
@@ -1250,7 +1363,7 @@ const Calories = () => {
                                         y={waterGoalL}
                                         stroke="rgba(6,182,212,0.4)"
                                         strokeDasharray="4 4"
-                                        label={{ value: `${waterGoalL}L Goal`, fill: 'var(--text-muted)', fontSize: 9, position: 'insideTopRight' }}
+                                        label={{ value: `${waterGoalL}L Goal`, fill: 'var(--text-muted)', fontSize: 11, position: 'insideTopRight' }}
                                     />
                                 )}
                                 <Area
@@ -1298,10 +1411,10 @@ const Calories = () => {
                                     <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
                                 </linearGradient>
                             </defs>
-                            <XAxis dataKey="dayLabel" stroke="var(--text-muted)" fontSize={10} tickLine={false} axisLine={false} />
+                            <XAxis dataKey="dayLabel" stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} />
                             <YAxis
                                 stroke="var(--text-muted)"
-                                fontSize={10}
+                                fontSize={11}
                                 tickLine={false}
                                 axisLine={false}
                                 domain={[
@@ -1337,25 +1450,35 @@ const Calories = () => {
 
     /* ── Add Entry Logger (Rendered inside Add Modal) ── */
     const renderLogger = () => (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <LiquidGlassSegmented
-                options={[
-                    { id: 'food', label: 'Food', icon: Utensils, color: ACCENT },
-                    { id: 'exercise', label: 'Exercise', icon: Dumbbell, color: AMBER },
-                    { id: 'weight', label: 'Weight', icon: Scale, color: '#3b82f6' },
-                ]}
-                value={mode}
-                onChange={setMode}
-                size="md"
-                fullWidth
-                ariaLabel="Log type"
-            />
+        <div className={`cal-logger ${phoneFoodSheet ? 'is-sheet' : ''} ${isSearching ? 'is-searching' : ''}`}>
+            {!hideTypeTabs && (
+                <div className="cal-logger-tabs">
+                    <LiquidGlassSegmented
+                        options={[
+                            { id: 'food', label: 'Food', icon: Utensils, color: ACCENT },
+                            { id: 'exercise', label: 'Exercise', icon: Dumbbell, color: AMBER },
+                            { id: 'weight', label: 'Weight', icon: Scale, color: '#3b82f6' },
+                        ]}
+                        value={mode}
+                        onChange={setMode}
+                        size="md"
+                        fullWidth
+                        ariaLabel="Log type"
+                    />
+                </div>
+            )}
+
+            {!day.isToday && !isSearching && (
+                <div className="cal-past-note">
+                    Adding to <strong>{day.isYesterday ? 'yesterday' : day.name}</strong> ({day.short}), not today
+                </div>
+            )}
 
             {mode === 'food' ? (
-                <form onSubmit={handleFoodSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <MealPicker value={mealType} onChange={setMealType} />
+                <form onSubmit={handleFoodSubmit} className="cal-food-form">
+                    {!isPhone && <MealPicker value={mealType} onChange={setMealType} />}
 
-                    <div style={{ position: 'relative' }}>
+                    <div className={`cal-search ${hideTypeTabs ? 'is-top' : ''}`}>
                         <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                         <input
                             ref={foodSearchRef}
@@ -1368,7 +1491,10 @@ const Calories = () => {
                                 setLookupError('');
                                 setFeedback('');
                             }}
-                            placeholder={plateItems.length > 0 ? 'Add another item, e.g. dal, curd' : 'Search food or count, e.g. 2 roti, boiled egg'}
+                            placeholder={plateItems.length > 0
+                                ? 'Add another item'
+                                : isPhone ? 'Search food, e.g. 2 roti' : 'Search food or count, e.g. 2 roti, boiled egg'}
+                            enterKeyHint="search"
                             className="surface-input"
                             style={{ ...inputStyle, paddingLeft: 40, paddingRight: 38 }}
                         />
@@ -1377,6 +1503,7 @@ const Calories = () => {
                                 type="button"
                                 onClick={() => { setFoodSearch(''); setSelectedFood(null); setFeedback(''); }}
                                 aria-label="Clear"
+                                className="cal-clear"
                                 style={{
                                     position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
                                     background: 'transparent', border: 'none', color: 'var(--text-muted)',
@@ -1387,6 +1514,8 @@ const Calories = () => {
                             </button>
                         )}
                     </div>
+
+                    {isPhone && !isSearching && <MealPicker value={mealType} onChange={setMealType} row />}
 
                     {!foodSearch.trim() && !selectedFood && (
                         <div className="cal-fallback-links" style={{ justifyContent: 'flex-end', marginTop: -4 }}>
@@ -1414,6 +1543,7 @@ const Calories = () => {
                             foodSearch.trim() ? (
                                 <motion.div
                                     key="results"
+                                    className="cal-results"
                                     initial={{ opacity: 0, y: 4 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0 }}
@@ -1443,14 +1573,14 @@ const Calories = () => {
                                                                 </span>
                                                                 <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO }}>
                                                                     {itemUnit.isCountable
-                                                                        ? `1 ${itemUnit.unitName} (${itemUnit.gramsPerUnit}g) · ${Math.round(item.calories_per_100g)}/100g`
+                                                                        ? `1 ${itemUnit.unitName} (${itemUnit.gramsPerUnit}${itemUnit.isLiquid ? 'ml' : 'g'}) · ${Math.round(item.calories_per_100g)}/100${itemUnit.isLiquid ? 'ml' : 'g'}`
                                                                         : `P ${item.protein_per_100g} · C ${item.carbs_per_100g} · F ${item.fat_per_100g}`}
                                                                 </span>
                                                             </span>
                                                             <span style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: ACCENT, flexShrink: 0 }}>
                                                                 {itemUnit.isCountable ? unitKcal : Math.round(item.calories_per_100g)}
-                                                                <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>
-                                                                    {itemUnit.isCountable ? ` /${itemUnit.unitName}` : ' /100g'}
+                                                                <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
+                                                                    {itemUnit.isCountable ? ` /${itemUnit.unitName}` : itemUnit.isLiquid ? ' /100ml' : ' /100g'}
                                                                 </span>
                                                             </span>
                                                         </button>
@@ -1495,229 +1625,54 @@ const Calories = () => {
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0 }}
                                 transition={{ duration: 0.18 }}
-                                style={{
-                                    padding: 14, borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 12,
-                                    background: 'var(--surface-input)', border: '1px solid var(--border-subtle)',
-                                }}
+                                className="cal-editor"
                             >
-                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
                                     <div style={{ minWidth: 0 }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                            <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>{selectedFood.name}</span>
+                                            <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selectedFood.name}</span>
                                             {getSourceChip(selectedFood.source)}
                                         </div>
                                         <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO, marginTop: 2 }}>
-                                            {unitInfo.isLiquid || selectedFood.is_liquid || isLiquidFood(selectedFood)
-                                                ? (portionMode === 'unit'
-                                                    ? `1 ${unitInfo.unitName} ≈ ${unitInfo.gramsPerUnit}ml · ${Math.round((selectedFood.calories_per_100g * unitInfo.gramsPerUnit) / 100)} kcal (${Math.round(selectedFood.calories_per_100g)}/100ml)`
-                                                    : `${Math.round(selectedFood.calories_per_100g)} kcal / 100ml`)
-                                                : (portionMode === 'unit'
-                                                    ? `1 ${unitInfo.unitName} ≈ ${unitInfo.gramsPerUnit}g · ${Math.round((selectedFood.calories_per_100g * unitInfo.gramsPerUnit) / 100)} kcal (${Math.round(selectedFood.calories_per_100g)}/100g)`
-                                                    : `${Math.round(selectedFood.calories_per_100g)} kcal / 100g`)}
+                                            {Math.round(selectedFood.calories_per_100g)} kcal per 100{selectedIsLiquid ? 'ml' : 'g'}
                                         </div>
                                     </div>
                                     <button
                                         type="button"
+                                        className="cal-editor-remove"
                                         onClick={() => { setSelectedFood(null); setFeedback(''); foodSearchRef.current?.focus(); }}
-                                        style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', fontSize: 12, cursor: 'pointer', padding: 0, flexShrink: 0 }}
                                     >
                                         Remove
                                     </button>
                                 </div>
 
-                                {(() => {
-                                    const isLiquid = Boolean(unitInfo.isLiquid || selectedFood.is_liquid || isLiquidFood(selectedFood));
-                                    const portionOptions = isLiquid
-                                        ? [
-                                            { id: 'ml', label: 'Milliliters (ml)' },
-                                            ...(unitInfo.isCountable
-                                                ? [{ id: 'unit', label: `${unitInfo.unitName.charAt(0).toUpperCase() + unitInfo.unitName.slice(1)} (${unitInfo.gramsPerUnit}ml)` }]
-                                                : []),
-                                            { id: 'grams', label: 'Grams (g)' },
-                                        ]
-                                        : [
-                                            ...(unitInfo.isCountable
-                                                ? [{ id: 'unit', label: `${unitInfo.unitName.charAt(0).toUpperCase() + unitInfo.unitName.slice(1)} (${unitInfo.gramsPerUnit}g)` }]
-                                                : []),
-                                            { id: 'grams', label: 'Grams (g)' },
-                                        ];
+                                <PortionEditor
+                                    unitInfo={unitInfo}
+                                    isLiquid={selectedIsLiquid}
+                                    mode={portionMode}
+                                    onModeChange={changePortionMode}
+                                    amount={portionMode === 'ml' ? mlInput : portionMode === 'unit' ? countInput : gramsInput}
+                                    onAmountChange={portionMode === 'ml' ? setMlInput : portionMode === 'unit' ? setCountInput : setGramsInput}
+                                />
 
-                                    return (
-                                        <>
-                                            <LiquidGlassSegmented
-                                                options={portionOptions}
-                                                value={portionMode}
-                                                dropdownBreakpoint={380}
-                                                dropdownLabel="Unit:"
-                                                onChange={(nextMode) => {
-                                                    setPortionMode(nextMode);
-                                                    if (nextMode === 'ml') {
-                                                        const mlVal = portionMode === 'unit'
-                                                            ? Math.round((parseFloat(countInput) || 1) * unitInfo.gramsPerUnit)
-                                                            : Math.round(parseFloat(gramsInput) || 200);
-                                                        setMlInput(String(mlVal || 200));
-                                                    } else if (nextMode === 'grams') {
-                                                        const g = portionMode === 'unit'
-                                                            ? Math.round((parseFloat(countInput) || 1) * unitInfo.gramsPerUnit)
-                                                            : Math.round(parseFloat(mlInput) || 150);
-                                                        setGramsInput(String(g || 150));
-                                                    } else if (nextMode === 'unit') {
-                                                        const base = portionMode === 'ml'
-                                                            ? (parseFloat(mlInput) || unitInfo.gramsPerUnit)
-                                                            : (parseFloat(gramsInput) || unitInfo.gramsPerUnit);
-                                                        const c = Math.max(0.5, Math.round((base / (unitInfo.gramsPerUnit || 100)) * 2) / 2);
-                                                        setCountInput(String(c));
-                                                    }
-                                                }}
-                                                size="sm"
-                                                fullWidth
-                                                ariaLabel="Portion unit mode"
-                                            />
-
-                                            {portionMode === 'ml' ? (
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                                    <div style={{ position: 'relative', width: 112 }}>
-                                                        <input
-                                                            type="number"
-                                                            min="1"
-                                                            max="5000"
-                                                            step="any"
-                                                            inputMode="decimal"
-                                                            value={mlInput}
-                                                            onChange={(e) => setMlInput(e.target.value)}
-                                                            className="surface-input"
-                                                            style={{ ...inputStyle, padding: '9px 32px 9px 12px', fontFamily: MONO, fontWeight: 700 }}
-                                                        />
-                                                        <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', fontSize: 12, color: 'var(--text-muted)' }}>ml</span>
-                                                    </div>
-                                                    {ML_PRESETS.map((m) => {
-                                                        const on = Number(mlInput) === m;
-                                                        return (
-                                                            <button
-                                                                key={m}
-                                                                type="button"
-                                                                onClick={() => setMlInput(String(m))}
-                                                                style={{
-                                                                    padding: '6px 10px', borderRadius: 9, fontSize: 12, fontWeight: 700,
-                                                                    fontFamily: MONO, cursor: 'pointer',
-                                                                    background: on ? `${ACCENT}22` : 'transparent',
-                                                                    border: on ? `1px solid ${ACCENT}` : '1px solid var(--border-subtle)',
-                                                                    color: on ? ACCENT : 'var(--text-muted)',
-                                                                }}
-                                                            >
-                                                                {m}
-                                                            </button>
-                                                        );
-                                                    })}
-                                                </div>
-                                            ) : portionMode === 'unit' ? (
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                                    <div style={{ position: 'relative', width: 104 }}>
-                                                        <input
-                                                            type="number"
-                                                            min="0.25"
-                                                            max="50"
-                                                            step="any"
-                                                            inputMode="decimal"
-                                                            value={countInput}
-                                                            onChange={(e) => setCountInput(e.target.value)}
-                                                            className="surface-input"
-                                                            style={{ ...inputStyle, padding: '9px 32px 9px 12px', fontFamily: MONO, fontWeight: 700 }}
-                                                        />
-                                                        <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', fontSize: 11, color: 'var(--text-muted)' }}>
-                                                            ×
-                                                        </span>
-                                                    </div>
-                                                    {COUNT_PRESETS.map((c) => {
-                                                        const on = Number(countInput) === c;
-                                                        return (
-                                                            <button
-                                                                key={c}
-                                                                type="button"
-                                                                onClick={() => setCountInput(String(c))}
-                                                                style={{
-                                                                    padding: '6px 12px', borderRadius: 9, fontSize: 12, fontWeight: 700,
-                                                                    fontFamily: MONO, cursor: 'pointer',
-                                                                    background: on ? `${ACCENT}22` : 'transparent',
-                                                                    border: on ? `1px solid ${ACCENT}` : '1px solid var(--border-subtle)',
-                                                                    color: on ? ACCENT : 'var(--text-muted)',
-                                                                }}
-                                                            >
-                                                                {c}
-                                                            </button>
-                                                        );
-                                                    })}
-                                                    <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO, marginLeft: 'auto' }}>
-                                                        = {Math.round(effectiveGrams)}{isLiquid ? 'ml' : 'g'}
-                                                    </span>
-                                                </div>
-                                            ) : (
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                                    <div style={{ position: 'relative', width: 112 }}>
-                                                        <input
-                                                            type="number"
-                                                            min="1"
-                                                            max="5000"
-                                                            step="any"
-                                                            inputMode="decimal"
-                                                            value={gramsInput}
-                                                            onChange={(e) => setGramsInput(e.target.value)}
-                                                            className="surface-input"
-                                                            style={{ ...inputStyle, padding: '9px 28px 9px 12px', fontFamily: MONO, fontWeight: 700 }}
-                                                        />
-                                                        <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', fontSize: 12, color: 'var(--text-muted)' }}>g</span>
-                                                    </div>
-                                                    {GRAM_PRESETS.map((g) => {
-                                                        const on = Number(gramsInput) === g;
-                                                        return (
-                                                            <button
-                                                                key={g}
-                                                                type="button"
-                                                                onClick={() => setGramsInput(String(g))}
-                                                                style={{
-                                                                    padding: '6px 10px', borderRadius: 9, fontSize: 12, fontWeight: 700,
-                                                                    fontFamily: MONO, cursor: 'pointer',
-                                                                    background: on ? `${ACCENT}22` : 'transparent',
-                                                                    border: on ? `1px solid ${ACCENT}` : '1px solid var(--border-subtle)',
-                                                                    color: on ? ACCENT : 'var(--text-muted)',
-                                                                }}
-                                                            >
-                                                                {g}
-                                                            </button>
-                                                        );
-                                                    })}
-                                                </div>
-                                            )}
-                                        </>
-                                    );
-                                })()}
-
-                                <div style={{
-                                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                                    gap: 12, flexWrap: 'wrap', paddingTop: 12, borderTop: '1px solid var(--border-subtle)',
-                                }}>
-                                    <div>
-                                        <span style={{ fontFamily: MONO, fontSize: 22, fontWeight: 800, color: ACCENT }}>
-                                            {livePreview?.calories || 0}
+                                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '2px 10px', flexWrap: 'wrap' }}>
+                                    <span>
+                                        <strong style={{ fontFamily: MONO, fontSize: 22, fontWeight: 800, color: ACCENT }}>{livePreview?.calories || 0}</strong>
+                                        <span style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 4 }}>
+                                            kcal{portionMode === 'unit' ? ` · ${Math.round(effectiveGrams)}${selectedIsLiquid ? 'ml' : 'g'}` : ''}
                                         </span>
-                                        <span style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 4 }}>kcal</span>
-                                        <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO, marginTop: 2 }}>
-                                            P {livePreview?.protein_g || 0} · C {livePreview?.carbs_g || 0} · F {livePreview?.fat_g || 0}
-                                        </div>
-                                    </div>
-                                    <button
-                                        type="submit"
-                                        className="btn-ghost cal-add-btn"
-                                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: '10px 16px', fontSize: 13 }}
-                                    >
-                                        <Plus size={15} /> Add another item
-                                    </button>
+                                    </span>
+                                    <span style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: MONO }}>
+                                        P {livePreview?.protein_g || 0} · C {livePreview?.carbs_g || 0} · F {livePreview?.fat_g || 0}
+                                    </span>
                                 </div>
+                                {/* Lets the keyboard's Enter key put this food on the plate */}
+                                <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
                             </motion.div>
                         )}
                     </AnimatePresence>
 
-                    {plateItems.length > 0 && (
+                    {plate.length > 0 && !(phoneFoodSheet && isSearching) && (
                         <div className="cal-plate">
                             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '4px 8px', flexWrap: 'wrap' }}>
                                 <Label style={{ whiteSpace: 'nowrap' }}>{mealLabel} plate · {plateItems.length} item{plateItems.length === 1 ? '' : 's'}</Label>
@@ -1765,23 +1720,29 @@ const Calories = () => {
                         </div>
                     )}
 
-                    {plateItems.length > 0 && (
+                    {plateItems.length > 0 && !(phoneFoodSheet && isSearching) && (
                         <div className="cal-plate-footer">
+                                {selectedFood && (
+                                    <button
+                                        type="button"
+                                        className="btn-ghost cal-more-btn"
+                                        onClick={() => { commitPendingToPlate(); foodSearchRef.current?.focus(); }}
+                                    >
+                                        <Plus size={16} /> Add more
+                                    </button>
+                                )}
                                 <button
                                     type="button"
                                     onClick={handleLogPlate}
                                     disabled={loggingPlate}
-                                    className="btn-primary"
-                                    style={{
-                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-                                        padding: '12px 16px', fontSize: 14, width: '100%', opacity: loggingPlate ? 0.7 : 1,
-                                    }}
+                                    className="btn-primary cal-log-btn"
+                                    style={{ opacity: loggingPlate ? 0.7 : 1 }}
                                 >
-                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                                        {loggingPlate ? <Loader2 size={16} className="spin-animation" /> : <Check size={16} />}
-                                        {loggingPlate ? 'Logging…' : `Log to ${mealLabel}`}
+                                    {loggingPlate ? <Loader2 size={17} className="spin-animation" /> : <Check size={17} />}
+                                    <span>
+                                        <strong>{loggingPlate ? 'Logging…' : `Log to ${mealLabel}`}</strong>
+                                        <small>{fmt(plateTotals.calories)} kcal</small>
                                     </span>
-                                    <span style={{ fontFamily: MONO, fontWeight: 800 }}>{fmt(plateTotals.calories)} kcal</span>
                                 </button>
                         </div>
                     )}
@@ -1862,7 +1823,7 @@ const Calories = () => {
                             </div>
                             <div>
                                 <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
-                                    {selectedDate === format(new Date(), 'yyyy-MM-dd') ? "Today's Weigh-in" : `Weigh-in for ${selectedDate}`}
+                                    {day.name}'s Weigh-in
                                 </span>
                                 <span style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO }}>
                                     {todayWeightLog ? `Logged: ${todayWeightLog.weight_kg} kg` : `Current: ${currentWeight} kg`}
@@ -1872,7 +1833,8 @@ const Calories = () => {
                         {todayWeightLog && (
                             <button
                                 type="button"
-                                onClick={() => deleteDailyWeight(selectedDate)}
+                                className="cal-step-btn"
+                                onClick={clearWeight}
                                 style={{
                                     background: 'transparent', border: 'none', color: 'var(--text-muted)',
                                     fontSize: 11, cursor: 'pointer', padding: '4px 6px',
@@ -1888,6 +1850,7 @@ const Calories = () => {
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                             <button
                                 type="button"
+                                className="cal-step-btn"
                                 onClick={() => handleStepWeight(-0.5)}
                                 style={{
                                     padding: '8px 10px', borderRadius: 10, fontSize: 12, fontWeight: 700,
@@ -1899,6 +1862,7 @@ const Calories = () => {
                             </button>
                             <button
                                 type="button"
+                                className="cal-step-btn"
                                 onClick={() => handleStepWeight(-0.1)}
                                 style={{
                                     padding: '8px 9px', borderRadius: 10, fontSize: 12, fontWeight: 700,
@@ -1932,6 +1896,7 @@ const Calories = () => {
                             </div>
                             <button
                                 type="button"
+                                className="cal-step-btn"
                                 onClick={() => handleStepWeight(0.1)}
                                 style={{
                                     padding: '8px 9px', borderRadius: 10, fontSize: 12, fontWeight: 700,
@@ -1943,6 +1908,7 @@ const Calories = () => {
                             </button>
                             <button
                                 type="button"
+                                className="cal-step-btn"
                                 onClick={() => handleStepWeight(0.5)}
                                 style={{
                                     padding: '8px 10px', borderRadius: 10, fontSize: 12, fontWeight: 700,
@@ -2053,7 +2019,7 @@ const Calories = () => {
                     type="button"
                     onClick={(e) => {
                         e.stopPropagation();
-                        isWater ? deleteWaterLog(item.id) : deleteCalorieLog(item.id);
+                        removeEntry(item);
                     }}
                     aria-label={`Remove ${item.name}`}
                     className="cal-del"
@@ -2067,79 +2033,98 @@ const Calories = () => {
     /* ═══════════════ RENDER ═══════════════ */
     return (
         <div className="page-container cal-page" style={{ maxWidth: 1080, margin: '0 auto', width: '100%' }}>
-            {/* Header */}
-            <motion.header
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, gap: 12, flexWrap: 'wrap' }}
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, ease: 'easeOut' }}
-            >
-                <div>
-                    <DateDisplay date={parseISO(selectedDate)} />
-                    <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)' }}>
-                        Calories
-                    </h1>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
-                        Intake, burn, weight & macros
-                    </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <motion.button
-                        whileTap={{ scale: 0.92 }}
-                        onClick={() => { setMode('weight'); setShowAddModal(true); }}
-                        aria-label="Track weight"
-                        style={{
-                            height: 36, padding: '0 12px', borderRadius: 12, display: 'flex',
-                            alignItems: 'center', gap: 6, cursor: 'pointer',
-                            background: mode === 'weight' ? 'rgba(59,130,246,0.18)' : 'var(--surface-input, rgba(255,255,255,0.04))',
-                            border: mode === 'weight' ? '1px solid #3b82f6' : '1px solid var(--border-subtle)',
-                            color: mode === 'weight' ? '#3b82f6' : 'var(--text-secondary)',
-                            fontSize: 12, fontWeight: 700,
-                        }}
-                    >
-                        <Scale size={15} />
-                        <span style={{ fontFamily: MONO }}>
-                            {todayWeightLog ? todayWeightLog.weight_kg : currentWeight}
+            {/* Header. Phones get a single row so the numbers start near the top */}
+            {isPhone ? (
+                <header className="cal-header-compact">
+                    <h1>Calories</h1>
+                    <div className="cal-header-actions">
+                        <button type="button" onClick={() => { setMode('weight'); setShowAddModal(true); }} aria-label="Track weight">
+                            <Scale size={16} />
+                            <span style={{ fontFamily: MONO }}>{todayWeightLog ? todayWeightLog.weight_kg : currentWeight}</span>
+                            <small>kg</small>
+                        </button>
+                        <button type="button" onClick={openBmr} aria-label="BMR and water goal settings">
+                            <Settings2 size={17} />
+                        </button>
+                        <button type="button" onClick={() => setShowAnalytics(true)} aria-label="Weekly analytics">
+                            <TrendingUp size={17} style={{ color: ACCENT }} />
+                        </button>
+                    </div>
+                </header>
+            ) : (
+                <motion.header
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, gap: 12, flexWrap: 'wrap' }}
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4, ease: 'easeOut' }}
+                >
+                    <div>
+                        <DateDisplay date={parseISO(selectedDate)} />
+                        <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)' }}>
+                            Calories
+                        </h1>
+                        <span style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
+                            Intake, burn, weight & macros
                         </span>
-                        <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>kg</span>
-                    </motion.button>
-                    <motion.button
-                        whileTap={{ scale: 0.92 }}
-                        onClick={openBmr}
-                        aria-label="Edit BMR settings"
-                        style={{
-                            height: 36, padding: '0 12px', borderRadius: 12, display: 'flex',
-                            alignItems: 'center', gap: 7, cursor: 'pointer',
-                            background: 'var(--surface-input, rgba(255,255,255,0.04))',
-                            border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)',
-                            fontSize: 12, fontWeight: 700,
-                        }}
-                    >
-                        <Settings2 size={15} />
-                        <span style={{ fontFamily: MONO }}>{fmt(expectedBmr)}</span>
-                        <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>BMR</span>
-                    </motion.button>
-                    <motion.button
-                        whileTap={{ scale: 0.92 }}
-                        onClick={() => setShowAnalytics(true)}
-                        aria-label="Weekly analytics"
-                        style={{
-                            height: 36, padding: '0 12px', borderRadius: 12, display: 'flex',
-                            alignItems: 'center', gap: 6, cursor: 'pointer',
-                            background: showAnalytics ? 'rgba(168,85,247,0.18)' : 'var(--surface-input, rgba(255,255,255,0.04))',
-                            border: showAnalytics ? '1px solid var(--accent, #a855f7)' : '1px solid var(--border-subtle)',
-                            color: showAnalytics ? 'var(--accent, #a855f7)' : 'var(--text-secondary)',
-                            fontSize: 12, fontWeight: 700,
-                        }}
-                    >
-                        <TrendingUp size={15} style={{ color: ACCENT }} />
-                        <span>Analytics</span>
-                    </motion.button>
-                </div>
-            </motion.header>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <motion.button
+                            whileTap={{ scale: 0.92 }}
+                            onClick={() => { setMode('weight'); setShowAddModal(true); }}
+                            aria-label="Track weight"
+                            style={{
+                                height: 36, padding: '0 12px', borderRadius: 12, display: 'flex',
+                                alignItems: 'center', gap: 6, cursor: 'pointer',
+                                background: mode === 'weight' ? 'rgba(59,130,246,0.18)' : 'var(--surface-input, rgba(255,255,255,0.04))',
+                                border: mode === 'weight' ? '1px solid #3b82f6' : '1px solid var(--border-subtle)',
+                                color: mode === 'weight' ? '#3b82f6' : 'var(--text-secondary)',
+                                fontSize: 12, fontWeight: 700,
+                            }}
+                        >
+                            <Scale size={15} />
+                            <span style={{ fontFamily: MONO }}>
+                                {todayWeightLog ? todayWeightLog.weight_kg : currentWeight}
+                            </span>
+                            <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>kg</span>
+                        </motion.button>
+                        <motion.button
+                            whileTap={{ scale: 0.92 }}
+                            onClick={openBmr}
+                            aria-label="Edit BMR settings"
+                            style={{
+                                height: 36, padding: '0 12px', borderRadius: 12, display: 'flex',
+                                alignItems: 'center', gap: 7, cursor: 'pointer',
+                                background: 'var(--surface-input, rgba(255,255,255,0.04))',
+                                border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)',
+                                fontSize: 12, fontWeight: 700,
+                            }}
+                        >
+                            <Settings2 size={15} />
+                            <span style={{ fontFamily: MONO }}>{fmt(expectedBmr)}</span>
+                            <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>BMR</span>
+                        </motion.button>
+                        <motion.button
+                            whileTap={{ scale: 0.92 }}
+                            onClick={() => setShowAnalytics(true)}
+                            aria-label="Weekly analytics"
+                            style={{
+                                height: 36, padding: '0 12px', borderRadius: 12, display: 'flex',
+                                alignItems: 'center', gap: 6, cursor: 'pointer',
+                                background: showAnalytics ? 'rgba(168,85,247,0.18)' : 'var(--surface-input, rgba(255,255,255,0.04))',
+                                border: showAnalytics ? '1px solid var(--accent, #a855f7)' : '1px solid var(--border-subtle)',
+                                color: showAnalytics ? 'var(--accent, #a855f7)' : 'var(--text-secondary)',
+                                fontSize: 12, fontWeight: 700,
+                            }}
+                        >
+                            <TrendingUp size={15} style={{ color: ACCENT }} />
+                            <span>Analytics</span>
+                        </motion.button>
+                    </div>
+                </motion.header>
+            )}
 
             {/* View tabs */}
-            <div style={{ marginBottom: 14 }}>
+            <div className="cal-view-tabs" style={{ marginBottom: isPhone ? 10 : 14 }}>
                 <LiquidGlassSegmented
                     options={[
                         { id: 'today', label: 'Tracker' },
@@ -2161,18 +2146,22 @@ const Calories = () => {
                 />
             )}
 
-            {/* Glass date strip */}
-            <div style={{ marginBottom: 18, display: view === 'saved' ? 'none' : undefined }}>
-                <LiquidGlassSegmented
-                    options={dateOptions}
-                    value={selectedDate}
-                    onChange={setSelectedDate}
-                    size="sm"
-                    fullWidth
-                    dropdownBreakpoint={520}
-                    dropdownLabel="Date:"
-                    ariaLabel="Select day"
-                />
+            {/* Day picker: a stepper on phones, the glass strip on larger screens */}
+            <div style={{ marginBottom: isPhone ? 12 : 18, display: view === 'saved' ? 'none' : undefined }}>
+                {isPhone ? (
+                    <DateStepper value={selectedDate} days={dateOptions.map((d) => d.id)} onChange={setSelectedDate} />
+                ) : (
+                    <LiquidGlassSegmented
+                        options={dateOptions}
+                        value={selectedDate}
+                        onChange={setSelectedDate}
+                        size="sm"
+                        fullWidth
+                        dropdownBreakpoint={520}
+                        dropdownLabel="Date:"
+                        ariaLabel="Select day"
+                    />
+                )}
             </div>
 
             <div className="cal-layout" style={{ display: view === 'saved' ? 'none' : undefined }}>
@@ -2181,71 +2170,74 @@ const Calories = () => {
                     {/* Unified Daily Nutrition: Hero & Macros */}
                     <motion.section
                         className="gradient-border glow-purple cal-card-nutrition"
-                        style={{ ...card, display: 'flex', flexDirection: 'column', gap: 16 }}
+                        style={{ ...card, display: 'flex', flexDirection: 'column', gap: isPhone ? 14 : 16, padding: isPhone ? 16 : card.padding }}
                         initial={{ opacity: 0, y: 14 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.05, type: 'spring', stiffness: 300, damping: 25 }}
                     >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-                            <Ring pct={ringPct} color={ringColor}>
-                                <span style={{ fontFamily: MONO, fontSize: 26, fontWeight: 800, lineHeight: 1, color: 'var(--text-primary)' }}>
-                                    {fmt(totalIntake)}
-                                </span>
-                                <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-                                    of {fmt(totalBurn)} kcal
-                                </span>
-                            </Ring>
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                                <Label>Net balance</Label>
-                                <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                                    <span style={{ fontFamily: MONO, fontSize: 28, fontWeight: 800, lineHeight: 1, color: isDeficit ? GREEN : AMBER }}>
-                                        {netBalance > 0 ? '+' : ''}{fmt(netBalance)}
-                                    </span>
-                                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>kcal</span>
+                        {(() => {
+                            // On phones these sit beside the ring, which keeps the card short
+                            const breakdown = (
+                                <div style={{
+                                    display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)',
+                                    ...(isPhone ? { marginTop: 12 } : { paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }),
+                                }}>
+                                    {[
+                                        { label: 'Intake', value: totalIntake, color: ACCENT },
+                                        { label: 'BMR', value: dailySummary.expectedBmr, color: 'var(--text-primary)' },
+                                        { label: 'Exercise', value: exerciseBurn, color: AMBER, prefix: '+' },
+                                    ].map((s, i) => (
+                                        <div key={s.label} style={{
+                                            textAlign: isPhone ? 'left' : 'center', padding: isPhone ? 0 : '0 4px', minWidth: 0,
+                                            borderLeft: !isPhone && i > 0 ? '1px solid var(--border-subtle)' : 'none',
+                                        }}>
+                                            <div style={{ fontFamily: MONO, fontSize: isPhone ? 14 : 17, fontWeight: 800, color: s.color }}>
+                                                {s.prefix || ''}{fmt(s.value)}
+                                            </div>
+                                            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>{s.label}</div>
+                                        </div>
+                                    ))}
                                 </div>
-                                <span style={{
-                                    display: 'inline-block', marginTop: 8, padding: '2px 9px', borderRadius: 9999,
-                                    fontSize: 11, fontWeight: 700,
-                                    background: isDeficit ? 'rgba(34,197,94,0.12)' : 'rgba(245,158,11,0.12)',
-                                    color: isDeficit ? GREEN : AMBER,
-                                }}>
-                                    {isDeficit ? 'Deficit' : 'Surplus'}
-                                </span>
-                            </div>
-                        </div>
+                            );
 
-                        <div style={{
-                            display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)',
-                            paddingTop: 14, borderTop: '1px solid var(--border-subtle)',
-                        }}>
-                            {[
-                                { label: 'Intake', value: totalIntake, color: ACCENT },
-                                { label: 'BMR', value: dailySummary.expectedBmr, color: 'var(--text-primary)' },
-                                { label: 'Exercise', value: exerciseBurn, color: AMBER, prefix: '+' },
-                            ].map((s, i) => (
-                                <div key={s.label} style={{
-                                    textAlign: 'center', padding: '0 4px',
-                                    borderLeft: i > 0 ? '1px solid var(--border-subtle)' : 'none',
-                                }}>
-                                    <div style={{ fontFamily: MONO, fontSize: 17, fontWeight: 800, color: s.color }}>
-                                        {s.prefix || ''}{fmt(s.value)}
+                            return (
+                                <>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: isPhone ? 14 : 18 }}>
+                                        <Ring pct={ringPct} color={ringColor} size={isPhone ? 108 : 128}>
+                                            <span style={{ fontFamily: MONO, fontSize: isPhone ? 23 : 26, fontWeight: 800, lineHeight: 1, color: 'var(--text-primary)' }}>
+                                                {fmt(totalIntake)}
+                                            </span>
+                                            <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                                                of {fmt(totalBurn)}
+                                            </span>
+                                        </Ring>
+                                        <div style={{ minWidth: 0, flex: 1 }}>
+                                            <Label>Net balance</Label>
+                                            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                                                <span style={{ fontFamily: MONO, fontSize: isPhone ? 26 : 28, fontWeight: 800, lineHeight: 1, color: isDeficit ? GREEN : AMBER }}>
+                                                    {netBalance > 0 ? '+' : ''}{fmt(netBalance)}
+                                                </span>
+                                                <span style={{
+                                                    padding: '2px 9px', borderRadius: 9999, fontSize: 11, fontWeight: 700,
+                                                    background: isDeficit ? 'rgba(34,197,94,0.12)' : 'rgba(245,158,11,0.12)',
+                                                    color: isDeficit ? GREEN : AMBER,
+                                                }}>
+                                                    {isDeficit ? 'Deficit' : 'Surplus'}
+                                                </span>
+                                            </div>
+                                            {isPhone && breakdown}
+                                        </div>
                                     </div>
-                                    <Label style={{ fontSize: 10 }}>{s.label}</Label>
-                                </div>
-                            ))}
-                        </div>
+                                    {!isPhone && breakdown}
+                                </>
+                            );
+                        })()}
 
-                        {/* Macros */}
+                        {/* Macros: one row of five, each value shown once */}
                         <div style={{
-                            display: 'flex', flexDirection: 'column', gap: 12,
-                            paddingTop: 14, borderTop: '1px solid var(--border-subtle)',
+                            display: 'flex', flexDirection: 'column', gap: 10,
+                            paddingTop: isPhone ? 12 : 14, borderTop: '1px solid var(--border-subtle)',
                         }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                <Label>Macros</Label>
-                                <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO }}>
-                                    {Math.round(macroKcal)} kcal logged
-                                </span>
-                            </div>
                             <div style={{
                                 display: 'flex', height: 8, borderRadius: 9999, overflow: 'hidden',
                                 background: 'var(--border-subtle)', gap: 2,
@@ -2254,25 +2246,25 @@ const Calories = () => {
                                 <div style={{ width: `${cPct}%`, background: GREEN, transition: 'width .4s ease' }} />
                                 <div style={{ width: `${fPct}%`, background: AMBER, transition: 'width .4s ease' }} />
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(60px, 1fr))', gap: 8 }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 4 }}>
                                 {[
                                     { label: 'Protein', value: dailySummary.totalProtein, color: '#6366f1', pct: pPct },
                                     { label: 'Carbs', value: dailySummary.totalCarbs, color: GREEN, pct: cPct },
                                     { label: 'Fat', value: dailySummary.totalFat, color: AMBER, pct: fPct },
-                                    { label: 'Fiber', value: dailySummary.totalFiber || 0, color: FIBER_COLOR, pct: null },
-                                    { label: 'Sugar', value: dailySummary.totalSugar || 0, color: SUGAR_COLOR, pct: null },
+                                    { label: 'Fiber', value: dailySummary.totalFiber || 0, color: FIBER_COLOR },
+                                    { label: 'Sugar', value: dailySummary.totalSugar || 0, color: SUGAR_COLOR },
                                 ].map((m) => (
-                                    <div key={m.label}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                                            <span style={{ width: 6, height: 6, borderRadius: '50%', background: m.color }} />
-                                            <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>{m.label}</span>
+                                    <div key={m.label} style={{ textAlign: 'center', minWidth: 0 }}>
+                                        <div style={{ fontFamily: MONO, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
+                                            {Math.round(m.value)}<span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>g</span>
                                         </div>
-                                        <div style={{ fontFamily: MONO, fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
-                                            {Math.round(m.value)}<span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>g</span>
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
+                                            <span style={{ width: 6, height: 6, borderRadius: '50%', background: m.color, flexShrink: 0 }} />
+                                            {m.label}
                                         </div>
-                                        <span style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: MONO }}>
-                                            {m.pct !== null ? `${m.pct}%` : `${Math.round(m.value)}g`}
-                                        </span>
+                                        {m.pct !== undefined && (
+                                            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO }}>{m.pct}%</div>
+                                        )}
                                     </div>
                                 ))}
                             </div>
@@ -2366,7 +2358,7 @@ const Calories = () => {
                                     </div>
 
                                     {/* Milestone Labels */}
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-muted)', fontFamily: MONO, padding: '0 2px' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO, padding: '0 2px' }}>
                                         <span>0L</span>
                                         <span>{((waterGoalMl * 0.33) / 1000).toFixed(1)}L</span>
                                         <span>{((waterGoalMl * 0.66) / 1000).toFixed(1)}L</span>
@@ -2567,24 +2559,32 @@ const Calories = () => {
                         transition={{ delay: 0.15, type: 'spring', stiffness: 300, damping: 25 }}
                     >
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>Today's Log</h2>
-                            <span style={{ fontFamily: MONO, fontSize: 12, color: 'var(--text-muted)' }}>
-                                {fmt(totalIntake)} in · {fmt(exerciseBurn)} out
-                            </span>
+                            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>{day.name}'s Log</h2>
+                            {isPhone ? (
+                                <button type="button" className="btn-primary cal-log-add-main" onClick={openAdd}>
+                                    <Plus size={16} /> Add
+                                </button>
+                            ) : (
+                                <span style={{ fontFamily: MONO, fontSize: 12, color: 'var(--text-muted)' }}>
+                                    {fmt(totalIntake)} in · {fmt(exerciseBurn)} out
+                                </span>
+                            )}
                         </div>
 
-                        <LiquidGlassSegmented
-                            options={logOptions}
-                            value={logFilter}
-                            onChange={setLogFilter}
-                            size="sm"
-                            fullWidth
-                            dropdownBreakpoint={420}
-                            dropdownLabel="Filter:"
-                            ariaLabel="Filter log"
-                        />
+                        {!isPhone && (
+                            <LiquidGlassSegmented
+                                options={logOptions}
+                                value={logFilter}
+                                onChange={setLogFilter}
+                                size="sm"
+                                fullWidth
+                                dropdownBreakpoint={420}
+                                dropdownLabel="Filter:"
+                                ariaLabel="Filter log"
+                            />
+                        )}
 
-                        {visibleLogs.length === 0 ? (
+                        {logGroups.length === 0 ? (
                             <div style={{ margin: 0, padding: '36px 16px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
                                 <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
                                     Nothing logged for this day.
@@ -2605,21 +2605,29 @@ const Calories = () => {
                                     const tint = g.kind === 'water' ? '#06b6d4' : g.kind === 'burn' ? AMBER : ACCENT;
                                     const GroupIcon = g.kind === 'water' ? Droplets : g.kind === 'burn' ? Dumbbell : null;
                                     const count = g.items.length;
-                                    const subtitle = g.kind === 'meal'
-                                        ? `${count} item${count === 1 ? '' : 's'} · P${Math.round(g.protein)} C${Math.round(g.carbs)} F${Math.round(g.fat)}`
+                                    const isEmpty = count === 0;
+                                    const addable = isPhone && g.id !== 'other' && g.id !== 'water';
+                                    const addToGroup = () => {
+                                        if (g.kind === 'burn') { setMode('exercise'); setShowAddModal(true); }
+                                        else openAddForMeal(g.id);
+                                    };
+                                    const macros = `P${Math.round(g.protein)} C${Math.round(g.carbs)} F${Math.round(g.fat)}`;
+                                    const subtitle = isEmpty ? 'Nothing yet' : g.kind === 'meal'
+                                        ? (isPhone ? macros : `${count} item${count === 1 ? '' : 's'} · ${macros}`)
                                         : g.kind === 'burn'
                                             ? `${count} session${count === 1 ? '' : 's'}${g.minutes ? ` · ${fmt(g.minutes)} min` : ''}`
                                             : `${count} drink${count === 1 ? '' : 's'}`;
-                                    const totalLabel = g.kind === 'water'
+                                    const totalLabel = isEmpty && g.kind !== 'water' ? '' : g.kind === 'water'
                                         ? (g.total >= 1000 ? `${(g.total / 1000).toFixed(1)} L` : `${fmt(g.total)} ml`)
                                         : `${g.kind === 'burn' ? '+' : ''}${fmt(g.total)}`;
                                     return (
-                                        <div key={g.id} className={`cal-log-group ${isOpen ? 'is-open' : ''}`}>
+                                        <div key={g.id} className={`cal-log-group ${isOpen ? 'is-open' : ''} ${isEmpty ? 'is-empty' : ''}`}>
+                                            <div className="cal-log-group-row">
                                             <button
                                                 type="button"
                                                 className="cal-log-group-head"
-                                                onClick={() => toggleLogGroup(g.id)}
-                                                aria-expanded={isOpen}
+                                                onClick={() => (isEmpty ? addToGroup() : toggleLogGroup(g.id))}
+                                                aria-expanded={isEmpty ? undefined : isOpen}
                                             >
                                                 <div style={{
                                                     width: 36, height: 36, borderRadius: 11, flexShrink: 0,
@@ -2639,13 +2647,25 @@ const Calories = () => {
                                                     color: g.kind === 'water' ? '#06b6d4' : g.kind === 'burn' ? AMBER : 'var(--text-primary)',
                                                 }}>
                                                     {totalLabel}
-                                                    {g.kind !== 'water' && <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 3 }}>kcal</span>}
+                                                    {g.kind !== 'water' && !isEmpty && <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 3 }}>kcal</span>}
                                                 </span>
-                                                <ChevronDown
-                                                    size={16}
-                                                    style={{ color: 'var(--text-muted)', flexShrink: 0, transition: 'transform 0.2s ease', transform: isOpen ? 'rotate(180deg)' : 'none' }}
-                                                />
+                                                {!isEmpty && (
+                                                    <ChevronDown
+                                                        size={16}
+                                                        style={{ color: 'var(--text-muted)', flexShrink: 0, transition: 'transform 0.2s ease', transform: isOpen ? 'rotate(180deg)' : 'none' }}
+                                                    />
+                                                )}
                                             </button>
+                                            {addable ? (
+                                                <button type="button" className="cal-log-quick-add" onClick={addToGroup} aria-label={`Add to ${g.label}`}>
+                                                    <Plus size={18} />
+                                                </button>
+                                            ) : isPhone && g.kind === 'water' ? (
+                                                <button type="button" className="cal-log-quick-add is-water" onClick={() => handleQuickWater(250)} aria-label="Add 250 ml of water">
+                                                    +250
+                                                </button>
+                                            ) : isPhone ? <span className="cal-log-quick-add is-spacer" aria-hidden="true" /> : null}
+                                            </div>
                                             <AnimatePresence initial={false}>
                                                 {isOpen && (
                                                     <motion.div
@@ -2660,7 +2680,7 @@ const Calories = () => {
                                                             <AnimatePresence initial={false}>
                                                                 {g.items.map(renderLogRow)}
                                                             </AnimatePresence>
-                                                            {g.kind === 'meal' && g.id !== 'other' && (
+                                                            {!isPhone && g.kind === 'meal' && g.id !== 'other' && (
                                                                 <button
                                                                     type="button"
                                                                     className="cal-log-group-add"
@@ -2682,11 +2702,15 @@ const Calories = () => {
                 </div>
             </div>
 
+            {undo && <UndoToast message={undo.message} onUndo={undo.onUndo} />}
+
             {/* Add Food / Exercise / Weight Modal */}
             <Modal
                 isOpen={showAddModal}
                 onClose={closeAddModal}
-                title={mode === 'food' ? 'Add Food Intake' : mode === 'exercise' ? 'Log Exercise' : 'Record Weight'}
+                title={phoneFoodSheet ? undefined : mode === 'food' ? 'Add Food Intake' : mode === 'exercise' ? 'Log Exercise' : 'Record Weight'}
+                ariaLabel={mode === 'food' ? 'Add Food Intake' : undefined}
+                fill={phoneFoodSheet}
                 maxWidth="520px"
             >
                 {renderLogger()}
@@ -3159,9 +3183,8 @@ const Calories = () => {
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        const idToDelete = selectedFoodLog.id;
+                                        removeEntry(selectedFoodLog);
                                         setSelectedFoodLog(null);
-                                        deleteCalorieLog(idToDelete);
                                     }}
                                     style={{
                                         padding: '11px 16px', borderRadius: 12,
@@ -3469,17 +3492,20 @@ const Calories = () => {
                 document.body
             )}
 
-            {/* Circular Floating Add Action Button */}
-            <motion.button
-                whileHover={{ scale: 1.08 }}
-                whileTap={{ scale: 0.92 }}
-                onClick={() => setShowAddModal(true)}
-                title="Add Food, Exercise, or Weight"
-                aria-label="Add Log Entry"
-                className="fab-add-calorie"
-            >
-                <Plus size={26} strokeWidth={2.8} />
-            </motion.button>
+            {/* Floating add button for larger screens. On phones it covered numbers
+                and log rows, so the add buttons live in the log instead. */}
+            {!isPhone && (
+                <motion.button
+                    whileHover={{ scale: 1.08 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => setShowAddModal(true)}
+                    title="Add Food, Exercise, or Weight"
+                    aria-label="Add Log Entry"
+                    className="fab-add-calorie"
+                >
+                    <Plus size={26} strokeWidth={2.8} />
+                </motion.button>
+            )}
 
             <style>{`
                 .spin { animation: cal-spin 1s linear infinite; }
@@ -3834,6 +3860,68 @@ const Calories = () => {
                 .cal-row-btn:last-child { border-bottom: none; }
                 .cal-row-btn:hover { background: var(--surface-input); }
 
+                /* ── Compact phone header ── */
+                .cal-header-compact {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    margin-bottom: 10px;
+                }
+                .cal-header-compact h1 {
+                    margin: 0;
+                    font-size: 24px;
+                    font-weight: 800;
+                    letter-spacing: -0.02em;
+                    color: var(--text-primary);
+                }
+                .cal-header-actions { display: flex; gap: 6px; }
+                .cal-header-actions button {
+                    height: 40px;
+                    min-width: 40px;
+                    padding: 0 10px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 5px;
+                    border-radius: 12px;
+                    border: 1px solid var(--border-subtle);
+                    background: var(--surface-input);
+                    color: var(--text-secondary);
+                    font-size: 13px;
+                    font-weight: 700;
+                    cursor: pointer;
+                }
+                .cal-header-actions small { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+
+                /* ── Add sheet ── */
+                .cal-past-note {
+                    flex-shrink: 0;
+                    padding: 8px 12px;
+                    border-radius: 10px;
+                    border: 1px solid var(--warning);
+                    background: var(--warning-bg);
+                    color: var(--text-primary);
+                    font-size: 13px;
+                }
+                .cal-logger { display: flex; flex-direction: column; gap: 14px; }
+                .cal-food-form { display: flex; flex-direction: column; gap: 12px; }
+                .cal-search { position: relative; flex-shrink: 0; }
+
+                /* Phones: full-height sheet. Leave room for the close button on the first row */
+                .cal-logger.is-sheet { flex: 1 0 auto; gap: 12px; }
+                .cal-logger.is-sheet .cal-logger-tabs,
+                .cal-logger.is-sheet .cal-search.is-top { margin-right: 48px; }
+                .cal-logger.is-sheet .cal-food-form { flex: 1 0 auto; }
+                .cal-logger.is-sheet .cal-plate-footer { margin-top: auto; }
+                /* While searching, only the result list scrolls and it gets all spare height */
+                .cal-logger.is-sheet.is-searching,
+                .cal-logger.is-sheet.is-searching .cal-food-form,
+                .cal-logger.is-sheet.is-searching .cal-results { flex: 1 1 0; min-height: 0; }
+                .cal-logger.is-sheet.is-searching .cal-results { display: flex; flex-direction: column; }
+                .cal-logger.is-sheet.is-searching .cal-results-scroll { flex: 1 1 0; min-height: 56px; max-height: none; }
+                .cal-logger.is-sheet.is-searching .cal-fallback { flex-shrink: 0; margin-top: auto; padding-top: 8px; }
+
                 .cal-results-scroll {
                     max-height: min(264px, calc(var(--app-vh, 1vh) * 34));
                     overflow-y: auto;
@@ -3916,8 +4004,37 @@ const Calories = () => {
                     border-bottom: 1px solid var(--border-subtle);
                 }
                 .cal-log-group:last-child { border-bottom: none; }
+                .cal-log-group-row { display: flex; align-items: center; gap: 4px; }
+                .cal-log-quick-add {
+                    flex-shrink: 0;
+                    width: 46px;
+                    height: 40px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    border-radius: 12px;
+                    border: 1px solid var(--border-subtle);
+                    background: var(--surface-input);
+                    color: var(--accent-primary);
+                    cursor: pointer;
+                }
+                .cal-log-quick-add.is-spacer { border: none; background: none; }
+                .cal-log-quick-add.is-water { color: #06b6d4; font-family: var(--font-mono); font-size: 12px; font-weight: 800; }
+                .cal-log-add-main {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    height: 40px;
+                    padding: 0 16px;
+                    font-size: 14px;
+                }
+                .cal-log-group.is-empty .cal-log-group-head > div:first-child { opacity: 0.6; }
+                @media (max-width: 359px) {
+                    .cal-log-group-head > svg { display: none; }
+                }
                 .cal-log-group-head {
-                    width: 100%;
+                    flex: 1;
+                    min-width: 0;
                     display: flex;
                     align-items: center;
                     gap: 12px;
@@ -3936,6 +4053,7 @@ const Calories = () => {
                     border-left: 2px solid var(--border-subtle);
                 }
                 .cal-log-group-body .cal-log-row { padding-left: 6px; }
+                .cal-log-group-body .cal-log-row.is-clickable { margin: 0; padding: 8px 0 8px 6px; }
                 .cal-log-group-add {
                     display: inline-flex;
                     align-items: center;
@@ -3966,8 +4084,53 @@ const Calories = () => {
                     bottom: calc(-1 * var(--modal-pad-b, 24px));
                     margin: 0 calc(-1 * var(--modal-pad-x, 24px)) calc(-1 * var(--modal-pad-b, 24px));
                     padding: 14px var(--modal-pad-x, 24px) var(--modal-pad-b, 24px);
-                    background: linear-gradient(to bottom, transparent, var(--surface-elevated) 18px);
+                    background: linear-gradient(to bottom, transparent, var(--surface-elevated) 12px);
                     z-index: 2;
+                    display: flex;
+                    gap: 8px;
+                }
+                .cal-more-btn {
+                    flex-shrink: 0;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    min-height: 52px;
+                    padding: 0 14px;
+                    font-size: 14px;
+                    background: var(--surface-elevated);
+                }
+                .cal-log-btn {
+                    flex: 1;
+                    min-width: 0;
+                    min-height: 52px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 10px;
+                    padding: 6px 12px;
+                }
+                .cal-log-btn > span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; }
+                .cal-log-btn strong { font-size: 14px; }
+                .cal-log-btn small { font-size: 12px; font-family: var(--font-mono); opacity: 0.9; }
+                .cal-editor {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                    padding: 12px;
+                    border-radius: 16px;
+                    background: var(--surface-input);
+                    border: 1px solid var(--border-subtle);
+                }
+                .cal-editor-remove {
+                    flex-shrink: 0;
+                    min-height: 40px;
+                    padding: 0 8px;
+                    border: none;
+                    background: none;
+                    color: var(--text-muted);
+                    font: inherit;
+                    font-size: 13px;
+                    cursor: pointer;
                 }
                 .cal-plate-row {
                     display: flex;
@@ -4048,11 +4211,31 @@ const Calories = () => {
                     .cal-add-btn { width: 100%; }
                 }
 
+                /* ── Phones: controls big enough to tap ── */
+                @media (max-width: 639px) {
+                    .apple-liquid-seg-dock { height: 48px !important; }
+                    .cal-del { width: 40px; height: 40px; flex-shrink: 0; align-items: center; justify-content: center; }
+                    .cal-link-btn { min-height: 40px; padding: 4px 10px; }
+                    .cal-clear { width: 40px; height: 40px; align-items: center; justify-content: center; right: 4px !important; }
+                    .cal-card-water button:not(.cal-water-btn),
+                    .cal-card-water input { min-height: 40px; }
+                    .cal-step-btn { min-height: 44px; min-width: 44px; }
+                }
+
+                /* ── Very narrow phones (320px) ── */
+                @media (max-width: 359px) {
+                    .cal-log-group-body { margin-left: 4px; padding-left: 6px; }
+                    .cal-log-group-body .cal-log-row { gap: 8px; }
+                    .cal-log-group-body .cal-log-row > div:first-child { display: none; }
+                    .cal-water-btn span { font-size: 12px !important; white-space: nowrap; }
+                    .cal-log-btn svg { display: none; }
+                }
+
                 @media (max-width: 1099px) {
                     .cal-col-left, .cal-col-right { display: contents; }
                     .cal-card-nutrition { order: 1; }
-                    .cal-card-water { order: 2; }
-                    .cal-card-log { order: 3; }
+                    .cal-card-log { order: 2; }
+                    .cal-card-water { order: 3; }
                 }
 
                 /* Desktop: two balanced columns */

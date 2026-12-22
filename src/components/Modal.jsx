@@ -8,6 +8,8 @@ import { X } from 'lucide-react';
  * - Phones (< 640px): a bottom sheet that is never taller than the visible
  *   screen, with its close button pinned while the content scrolls.
  * - Larger screens: a centred card, also capped to the visible height.
+ * - `fill`: on phones the sheet takes the whole visible height and its body is
+ *   a flex column, for search-style sheets that need the room.
  *
  * Sizes use --app-vh (see lib/viewportHeight.js) so browser toolbars and the
  * on-screen keyboard can't push the top or bottom of the pop-up off-screen.
@@ -15,7 +17,7 @@ import { X } from 'lucide-react';
  * Inside the scrolling body, --modal-pad-x and --modal-pad-b hold the body's
  * padding, for children that need to bleed to the edges (e.g. sticky footers).
  */
-const Modal = ({ isOpen, onClose, title, children, maxWidth = '400px' }) => {
+const Modal = ({ isOpen, onClose, title, children, maxWidth = '400px', fill = false, ariaLabel }) => {
     // Callers pass a new onClose each render; read the latest through a ref
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
@@ -36,11 +38,11 @@ const Modal = ({ isOpen, onClose, title, children, maxWidth = '400px' }) => {
     return createPortal(
         <div className="lt-modal-overlay" onClick={onClose}>
             <div
-                className="lt-modal-panel"
+                className={`lt-modal-panel ${fill ? 'is-fill' : ''}`}
                 style={{ '--lt-modal-max-width': maxWidth }}
                 role="dialog"
                 aria-modal="true"
-                aria-label={typeof title === 'string' ? title : undefined}
+                aria-label={ariaLabel || (typeof title === 'string' ? title : undefined)}
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="lt-modal-grabber" aria-hidden="true" />
@@ -146,7 +148,7 @@ const Modal = ({ isOpen, onClose, title, children, maxWidth = '400px' }) => {
                         background: var(--border-subtle);
                         box-shadow: inset 0 0 0 1px var(--surface-input-border);
                     }
-                    .lt-modal-close { top: 12px; right: 12px; }
+                    .lt-modal-close { top: 10px; right: 10px; width: 40px; height: 40px; }
                     .lt-modal-body {
                         --modal-pad-x: 18px;
                         --modal-pad-b: calc(20px + env(safe-area-inset-bottom, 0px));
@@ -156,6 +158,13 @@ const Modal = ({ isOpen, onClose, title, children, maxWidth = '400px' }) => {
                         font-size: 17px;
                         margin-bottom: 16px;
                     }
+                    .lt-modal-panel.is-fill { height: 100%; }
+                    .lt-modal-panel.is-fill .lt-modal-body {
+                        display: flex;
+                        flex-direction: column;
+                        padding-top: 10px;
+                    }
+                    .lt-modal-panel.is-fill .lt-modal-close { top: 20px; }
                 }
 
                 @keyframes ltModalFadeIn {

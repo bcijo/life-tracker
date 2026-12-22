@@ -82,19 +82,23 @@ export const GUIDE_SECTIONS = [
         icon: 'Flame',
         color: '#f97316',
         summary: 'Log meals with several foods at once, track water, exercise and weight, and see your daily calorie balance.',
-        keywords: ['calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'nutrition'],
+        keywords: ['calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'nutrition', 'delete', 'undo', 'portion', 'log'],
         topics: [
             {
                 title: 'Logging a meal',
-                content: "Tap + on the Calories page and choose the meal (Breakfast, Lunch, Snack, Dinner, Pre-workout or Post-workout). Search for a food; you can type amounts like '2 roti' or '200 ml milk'. Pick it and set the portion. Tap 'Add another item' (or just search again) to put it on the meal's plate. When the plate is complete, tap 'Log to Lunch' (or your chosen meal) to save every item at once. Tap a plate item to change its portion, or × to remove it.",
+                content: "On the Calories page, tap + next to a meal in the log (or '+ Add', which picks a meal from the time of day). Search for a food; you can type amounts like '2 roti' or '200 ml milk'. Pick it and set the portion: choose the unit, use − / + or tap a preset. Tap 'Add more' (or just search again) to put it on the meal's plate. When the plate is complete, tap 'Log to Lunch' (or your chosen meal) to save every item at once. Tap a plate item to change its portion, or × to remove it. The meal can be changed in the row under the search box: Breakfast, Lunch, Snack, Dinner, Pre-workout or Post-workout.",
             },
             {
                 title: "When a food isn't found",
                 content: "Under the search results you can always 'Look up online' (finds the nutrition values and saves the food to your database), 'Scan a label' (photograph a nutrition table to fill the values in) or 'Enter manually'.",
             },
             {
-                title: "Today's Log",
-                content: "Entries are grouped into Breakfast, Lunch, Snack, Dinner, Pre-workout, Post-workout, Exercise and Water, each showing the item count, macros and total. Tap a group to expand it, tap a food to see its full nutrition card, and use 'Add to <meal>' to add more to that meal.",
+                title: 'The log',
+                content: "Right under the summary, entries are grouped into meals, Exercise and Water, each with its total. Tap a group to expand it and tap a food to see its full nutrition card. Use the + on a row to add to that meal or to log exercise; +250 on the Water row adds 250 ml. Pre-workout and Post-workout appear once something is logged in them.",
+            },
+            {
+                title: 'Deleting and undo',
+                content: "Tap the bin next to an entry (or 'Delete Entry' on its nutrition card). An Undo message stays for a few seconds; tap it to bring the entry back.",
             },
             {
                 title: 'Saved Foods',
@@ -102,15 +106,15 @@ export const GUIDE_SECTIONS = [
             },
             {
                 title: 'Water, exercise and weight',
-                content: "Water: tap 250 ml, 500 ml, 750 ml or 1 L, or 'Custom ml'; 'Undo' removes the last drink. Exercise and Weight are tabs in the + sheet: pick an activity (Walking, Incline walk, Running or Gym) and a duration; calories are estimated from your weight using standard MET values, e.g. a 30-minute incline walk is about 6 × weight (kg) × 0.5 kcal or record today's weight.",
+                content: "Water: the card below the log has 250 ml, 500 ml, 750 ml, 1 L and 'Custom ml' buttons; its 'Undo' removes the last drink. Exercise: tap + on the Exercise row (or '+ Add', then Exercise), pick Walking, Incline walk, Running or Gym and a duration; calories are estimated from your weight using standard MET values (a 30-minute incline walk is about 6 × your weight in kg × 0.5 kcal). Weight: tap the kg button at the top to record a weigh-in.",
             },
             {
                 title: 'Calorie balance and BMR',
-                content: 'Your daily burn is your BMR (calories your body uses at rest) plus exercise. BMR is calculated with the Mifflin-St Jeor formula from your weight, height, age and gender; tap BMR at the top to change these, set a custom BMR, or change your daily water goal. Net balance = intake minus burn: negative is a deficit, positive a surplus.',
+                content: 'Your daily burn is your BMR (calories your body uses at rest) plus exercise. BMR is calculated with the Mifflin-St Jeor formula from your weight, height, age and gender; tap the sliders button at the top to change these, set a custom BMR, or change your daily water goal. Net balance = intake minus burn: negative is a deficit, positive a surplus.',
             },
             {
                 title: 'Weekly analytics and past days',
-                content: "Tap Analytics for the last 7 days of calories, macros, water and weight. Use the date picker to view or add to any of the last 7 days.",
+                content: "Tap the chart button at the top for the last 7 days of calories, macros, water and weight. Use ‹ and › under the tabs (or tap the date) to view or add to any of the last 7 days; 'Today' jumps back. While you're on a past day the log is named after it and the add sheet reminds you that you're not adding to today.",
             },
         ],
     },
