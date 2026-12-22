@@ -247,10 +247,10 @@ export const INDIAN_FOOD_SEED = [];
 // MET values from the Compendium of Physical Activities.
 // Calories = MET × weight (kg) × hours.
 export const COMMON_EXERCISES = [
-    { name: 'Walking', met: 4.3, emoji: '🚶' },
+    { name: 'Walking', met: 4.3 },
     // Treadmill or hill walk at ~5 km/h on a 5–8% incline
-    { name: 'Incline walk', short: 'Incline', met: 6.0, emoji: '⛰️' },
-    { name: 'Running', met: 8.5, emoji: '🏃' },
-    { name: 'Gym', met: 5.0, emoji: '🏋️' },
+    { name: 'Incline walk', met: 6.0 },
+    { name: 'Running', met: 8.5 },
+    { name: 'Gym', met: 5.0 },
 ];
 

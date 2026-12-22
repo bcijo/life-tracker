@@ -248,11 +248,23 @@ export default function useCalories(selectedDateStr = null) {
 
                 // B. Fetch user's calorie_logs
                 if (userId) {
-                    const { data: logsData, error: logsErr } = await supabase
-                        .from('calorie_logs')
-                        .select('*')
-                        .eq('user_id', userId)
-                        .order('created_at', { ascending: false });
+                    // The server returns at most 1,000 rows a time, so ask page by page
+                    const PAGE = 1000;
+                    let logsData = [];
+                    let logsErr = null;
+                    for (let from = 0; ; from += PAGE) {
+                        const { data: rows, error } = await supabase
+                            .from('calorie_logs')
+                            .select('*')
+                            .eq('user_id', userId)
+                            .order('created_at', { ascending: false })
+                            .order('id')
+                            .range(from, from + PAGE - 1);
+                        logsErr = error;
+                        if (error || !rows) break;
+                        logsData = logsData.concat(rows);
+                        if (rows.length < PAGE) break;
+                    }
 
                     if (!logsErr && Array.isArray(logsData) && !cancelled) {
                         setLogs(prev => {
@@ -1152,6 +1164,49 @@ export default function useCalories(selectedDateStr = null) {
     }, [waterLogs, activeDate, deleteWaterLog]);
 
     /**
+     * Change a logged food: a new amount (nutrition scales with it), a new
+     * count in its name, or another meal.
+     */
+    const updateFoodLog = useCallback(async (entry, { grams = entry.grams, name = entry.name, mealType = entry.meal_type }) => {
+        const factor = Number(entry.grams) > 0 ? Number(grams) / Number(entry.grams) : 1;
+        const scale = (v) => Math.round((Number(v) || 0) * factor * 10) / 10;
+        const changes = {
+            name,
+            meal_type: mealType,
+            grams: Math.round(Number(grams) * 10) / 10,
+            calories: Math.round((Number(entry.calories) || 0) * factor),
+            protein_g: scale(entry.protein_g),
+            carbs_g: scale(entry.carbs_g),
+            fat_g: scale(entry.fat_g),
+            fiber_g: scale(entry.fiber_g),
+            sugar_g: scale(entry.sugar_g),
+        };
+        const write = (patch) => setLogs(prev => {
+            const next = prev.map(l => (l.id === entry.id ? { ...l, ...patch } : l));
+            try {
+                localStorage.setItem(LOGS_CACHE_KEY, JSON.stringify(next));
+            } catch {}
+            return next;
+        });
+        write(changes);
+        if (String(entry.id).startsWith('local-')) return { error: null };
+
+        const save = (row) => supabase.from('calorie_logs').update(row).eq('id', entry.id);
+        let { error } = await save(changes);
+        if (error) {
+            // Older tables have no sugar_g / fiber_g columns
+            const { sugar_g, ...noSugar } = changes;
+            ({ error } = await save(noSugar));
+            if (error) {
+                const { fiber_g, ...basic } = noSugar;
+                ({ error } = await save(basic));
+            }
+        }
+        if (error) write(entry); // put it back as it was
+        return { error: error?.message || null };
+    }, []);
+
+    /**
      * Take a food, exercise or water entry off the screen without deleting it
      * yet. Returns `commit` (delete it for good) and `restore` (put it back),
      * so the caller can offer an Undo. Returns null if the entry isn't found.
@@ -1454,6 +1509,7 @@ export default function useCalories(selectedDateStr = null) {
         addExerciseBurn,
         deleteCalorieLog,
         stashLog,
+        updateFoodLog,
         addWater,
         deleteWaterLog,
         undoLastWater,
