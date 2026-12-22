@@ -43,6 +43,7 @@ import FoodDetailCard from '../components/calories/FoodDetailCard';
 import MealPicker from '../components/calories/MealPicker';
 import DateStepper from '../components/calories/DateStepper';
 import UndoToast from '../components/calories/UndoToast';
+import PortionEditor from '../components/calories/PortionEditor';
 import { describeDay } from '../lib/dayLabel';
 import { MEALS, defaultMealForNow } from '../lib/meals';
 
@@ -53,9 +54,6 @@ const GREEN = '#22c55e';
 const FIBER_COLOR = '#ec4899';
 const SUGAR_COLOR = '#f43f5e';
 
-const GRAM_PRESETS = [50, 100, 150, 200, 250];
-const ML_PRESETS = [100, 150, 200, 250, 500];
-const COUNT_PRESETS = [1, 2, 3, 4];
 
 
 const renderVesselSvg = (vessel) => {
@@ -615,6 +613,27 @@ const Calories = () => {
         return Math.max(0, parseFloat(gramsInput) || 0);
     }, [selectedFood, portionMode, countInput, gramsInput, mlInput, unitInfo]);
 
+    const selectedIsLiquid = Boolean(selectedFood && (unitInfo.isLiquid || selectedFood.is_liquid || isLiquidFood(selectedFood)));
+    // Switching the measure keeps roughly the same quantity
+    const changePortionMode = (next) => {
+        if (next === 'ml') {
+            const ml = portionMode === 'unit'
+                ? Math.round((parseFloat(countInput) || 1) * unitInfo.gramsPerUnit)
+                : Math.round(parseFloat(gramsInput) || 200);
+            setMlInput(String(ml || 200));
+        } else if (next === 'grams') {
+            const g = portionMode === 'unit'
+                ? Math.round((parseFloat(countInput) || 1) * unitInfo.gramsPerUnit)
+                : Math.round(parseFloat(mlInput) || 150);
+            setGramsInput(String(g || 150));
+        } else {
+            const base = portionMode === 'ml' ? parseFloat(mlInput) : parseFloat(gramsInput);
+            const count = Math.max(0.5, Math.round(((base || unitInfo.gramsPerUnit) / (unitInfo.gramsPerUnit || 100)) * 2) / 2);
+            setCountInput(String(count));
+        }
+        setPortionMode(next);
+    };
+
     const livePreview = useMemo(
         () => (selectedFood ? calculateFromPer100g(selectedFood, effectiveGrams) : null),
         [selectedFood, effectiveGrams]
@@ -840,17 +859,17 @@ const Calories = () => {
             setGramsInput(String(pq.grams));
             setMlInput(String(pq.grams));
             setCountInput('1');
+        } else if (info.isCountable) {
+            setPortionMode('unit');
+            setCountInput('1');
+            setGramsInput(String(info.gramsPerUnit));
+            setMlInput(String(info.gramsPerUnit));
         } else if (info.isLiquid || food.is_liquid || isLiquidFood(food)) {
             setPortionMode('ml');
             const defaultMl = info.gramsPerUnit || 200;
             setMlInput(String(defaultMl));
             setGramsInput(String(defaultMl));
             setCountInput('1');
-        } else if (info.isCountable) {
-            setPortionMode('unit');
-            setCountInput('1');
-            setGramsInput(String(info.gramsPerUnit));
-            setMlInput(String(info.gramsPerUnit));
         } else {
             setPortionMode('grams');
             setCountInput('1');
@@ -1553,14 +1572,14 @@ const Calories = () => {
                                                                 </span>
                                                                 <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO }}>
                                                                     {itemUnit.isCountable
-                                                                        ? `1 ${itemUnit.unitName} (${itemUnit.gramsPerUnit}g) · ${Math.round(item.calories_per_100g)}/100g`
+                                                                        ? `1 ${itemUnit.unitName} (${itemUnit.gramsPerUnit}${itemUnit.isLiquid ? 'ml' : 'g'}) · ${Math.round(item.calories_per_100g)}/100${itemUnit.isLiquid ? 'ml' : 'g'}`
                                                                         : `P ${item.protein_per_100g} · C ${item.carbs_per_100g} · F ${item.fat_per_100g}`}
                                                                 </span>
                                                             </span>
                                                             <span style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: ACCENT, flexShrink: 0 }}>
                                                                 {itemUnit.isCountable ? unitKcal : Math.round(item.calories_per_100g)}
                                                                 <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>
-                                                                    {itemUnit.isCountable ? ` /${itemUnit.unitName}` : ' /100g'}
+                                                                    {itemUnit.isCountable ? ` /${itemUnit.unitName}` : itemUnit.isLiquid ? ' /100ml' : ' /100g'}
                                                                 </span>
                                                             </span>
                                                         </button>
@@ -1605,229 +1624,54 @@ const Calories = () => {
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0 }}
                                 transition={{ duration: 0.18 }}
-                                style={{
-                                    padding: 14, borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 12,
-                                    background: 'var(--surface-input)', border: '1px solid var(--border-subtle)',
-                                }}
+                                className="cal-editor"
                             >
-                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
                                     <div style={{ minWidth: 0 }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                            <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>{selectedFood.name}</span>
+                                            <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selectedFood.name}</span>
                                             {getSourceChip(selectedFood.source)}
                                         </div>
                                         <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO, marginTop: 2 }}>
-                                            {unitInfo.isLiquid || selectedFood.is_liquid || isLiquidFood(selectedFood)
-                                                ? (portionMode === 'unit'
-                                                    ? `1 ${unitInfo.unitName} ≈ ${unitInfo.gramsPerUnit}ml · ${Math.round((selectedFood.calories_per_100g * unitInfo.gramsPerUnit) / 100)} kcal (${Math.round(selectedFood.calories_per_100g)}/100ml)`
-                                                    : `${Math.round(selectedFood.calories_per_100g)} kcal / 100ml`)
-                                                : (portionMode === 'unit'
-                                                    ? `1 ${unitInfo.unitName} ≈ ${unitInfo.gramsPerUnit}g · ${Math.round((selectedFood.calories_per_100g * unitInfo.gramsPerUnit) / 100)} kcal (${Math.round(selectedFood.calories_per_100g)}/100g)`
-                                                    : `${Math.round(selectedFood.calories_per_100g)} kcal / 100g`)}
+                                            {Math.round(selectedFood.calories_per_100g)} kcal per 100{selectedIsLiquid ? 'ml' : 'g'}
                                         </div>
                                     </div>
                                     <button
                                         type="button"
+                                        className="cal-editor-remove"
                                         onClick={() => { setSelectedFood(null); setFeedback(''); foodSearchRef.current?.focus(); }}
-                                        style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', fontSize: 12, cursor: 'pointer', padding: 0, flexShrink: 0 }}
                                     >
                                         Remove
                                     </button>
                                 </div>
 
-                                {(() => {
-                                    const isLiquid = Boolean(unitInfo.isLiquid || selectedFood.is_liquid || isLiquidFood(selectedFood));
-                                    const portionOptions = isLiquid
-                                        ? [
-                                            { id: 'ml', label: 'Milliliters (ml)' },
-                                            ...(unitInfo.isCountable
-                                                ? [{ id: 'unit', label: `${unitInfo.unitName.charAt(0).toUpperCase() + unitInfo.unitName.slice(1)} (${unitInfo.gramsPerUnit}ml)` }]
-                                                : []),
-                                            { id: 'grams', label: 'Grams (g)' },
-                                        ]
-                                        : [
-                                            ...(unitInfo.isCountable
-                                                ? [{ id: 'unit', label: `${unitInfo.unitName.charAt(0).toUpperCase() + unitInfo.unitName.slice(1)} (${unitInfo.gramsPerUnit}g)` }]
-                                                : []),
-                                            { id: 'grams', label: 'Grams (g)' },
-                                        ];
+                                <PortionEditor
+                                    unitInfo={unitInfo}
+                                    isLiquid={selectedIsLiquid}
+                                    mode={portionMode}
+                                    onModeChange={changePortionMode}
+                                    amount={portionMode === 'ml' ? mlInput : portionMode === 'unit' ? countInput : gramsInput}
+                                    onAmountChange={portionMode === 'ml' ? setMlInput : portionMode === 'unit' ? setCountInput : setGramsInput}
+                                />
 
-                                    return (
-                                        <>
-                                            <LiquidGlassSegmented
-                                                options={portionOptions}
-                                                value={portionMode}
-                                                dropdownBreakpoint={380}
-                                                dropdownLabel="Unit:"
-                                                onChange={(nextMode) => {
-                                                    setPortionMode(nextMode);
-                                                    if (nextMode === 'ml') {
-                                                        const mlVal = portionMode === 'unit'
-                                                            ? Math.round((parseFloat(countInput) || 1) * unitInfo.gramsPerUnit)
-                                                            : Math.round(parseFloat(gramsInput) || 200);
-                                                        setMlInput(String(mlVal || 200));
-                                                    } else if (nextMode === 'grams') {
-                                                        const g = portionMode === 'unit'
-                                                            ? Math.round((parseFloat(countInput) || 1) * unitInfo.gramsPerUnit)
-                                                            : Math.round(parseFloat(mlInput) || 150);
-                                                        setGramsInput(String(g || 150));
-                                                    } else if (nextMode === 'unit') {
-                                                        const base = portionMode === 'ml'
-                                                            ? (parseFloat(mlInput) || unitInfo.gramsPerUnit)
-                                                            : (parseFloat(gramsInput) || unitInfo.gramsPerUnit);
-                                                        const c = Math.max(0.5, Math.round((base / (unitInfo.gramsPerUnit || 100)) * 2) / 2);
-                                                        setCountInput(String(c));
-                                                    }
-                                                }}
-                                                size="sm"
-                                                fullWidth
-                                                ariaLabel="Portion unit mode"
-                                            />
-
-                                            {portionMode === 'ml' ? (
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                                    <div style={{ position: 'relative', width: 112 }}>
-                                                        <input
-                                                            type="number"
-                                                            min="1"
-                                                            max="5000"
-                                                            step="any"
-                                                            inputMode="decimal"
-                                                            value={mlInput}
-                                                            onChange={(e) => setMlInput(e.target.value)}
-                                                            className="surface-input"
-                                                            style={{ ...inputStyle, padding: '9px 32px 9px 12px', fontFamily: MONO, fontWeight: 700 }}
-                                                        />
-                                                        <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', fontSize: 12, color: 'var(--text-muted)' }}>ml</span>
-                                                    </div>
-                                                    {ML_PRESETS.map((m) => {
-                                                        const on = Number(mlInput) === m;
-                                                        return (
-                                                            <button
-                                                                key={m}
-                                                                type="button"
-                                                                onClick={() => setMlInput(String(m))}
-                                                                style={{
-                                                                    padding: '6px 10px', borderRadius: 9, fontSize: 12, fontWeight: 700,
-                                                                    fontFamily: MONO, cursor: 'pointer',
-                                                                    background: on ? `${ACCENT}22` : 'transparent',
-                                                                    border: on ? `1px solid ${ACCENT}` : '1px solid var(--border-subtle)',
-                                                                    color: on ? ACCENT : 'var(--text-muted)',
-                                                                }}
-                                                            >
-                                                                {m}
-                                                            </button>
-                                                        );
-                                                    })}
-                                                </div>
-                                            ) : portionMode === 'unit' ? (
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                                    <div style={{ position: 'relative', width: 104 }}>
-                                                        <input
-                                                            type="number"
-                                                            min="0.25"
-                                                            max="50"
-                                                            step="any"
-                                                            inputMode="decimal"
-                                                            value={countInput}
-                                                            onChange={(e) => setCountInput(e.target.value)}
-                                                            className="surface-input"
-                                                            style={{ ...inputStyle, padding: '9px 32px 9px 12px', fontFamily: MONO, fontWeight: 700 }}
-                                                        />
-                                                        <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', fontSize: 11, color: 'var(--text-muted)' }}>
-                                                            ×
-                                                        </span>
-                                                    </div>
-                                                    {COUNT_PRESETS.map((c) => {
-                                                        const on = Number(countInput) === c;
-                                                        return (
-                                                            <button
-                                                                key={c}
-                                                                type="button"
-                                                                onClick={() => setCountInput(String(c))}
-                                                                style={{
-                                                                    padding: '6px 12px', borderRadius: 9, fontSize: 12, fontWeight: 700,
-                                                                    fontFamily: MONO, cursor: 'pointer',
-                                                                    background: on ? `${ACCENT}22` : 'transparent',
-                                                                    border: on ? `1px solid ${ACCENT}` : '1px solid var(--border-subtle)',
-                                                                    color: on ? ACCENT : 'var(--text-muted)',
-                                                                }}
-                                                            >
-                                                                {c}
-                                                            </button>
-                                                        );
-                                                    })}
-                                                    <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO, marginLeft: 'auto' }}>
-                                                        = {Math.round(effectiveGrams)}{isLiquid ? 'ml' : 'g'}
-                                                    </span>
-                                                </div>
-                                            ) : (
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                                    <div style={{ position: 'relative', width: 112 }}>
-                                                        <input
-                                                            type="number"
-                                                            min="1"
-                                                            max="5000"
-                                                            step="any"
-                                                            inputMode="decimal"
-                                                            value={gramsInput}
-                                                            onChange={(e) => setGramsInput(e.target.value)}
-                                                            className="surface-input"
-                                                            style={{ ...inputStyle, padding: '9px 28px 9px 12px', fontFamily: MONO, fontWeight: 700 }}
-                                                        />
-                                                        <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', fontSize: 12, color: 'var(--text-muted)' }}>g</span>
-                                                    </div>
-                                                    {GRAM_PRESETS.map((g) => {
-                                                        const on = Number(gramsInput) === g;
-                                                        return (
-                                                            <button
-                                                                key={g}
-                                                                type="button"
-                                                                onClick={() => setGramsInput(String(g))}
-                                                                style={{
-                                                                    padding: '6px 10px', borderRadius: 9, fontSize: 12, fontWeight: 700,
-                                                                    fontFamily: MONO, cursor: 'pointer',
-                                                                    background: on ? `${ACCENT}22` : 'transparent',
-                                                                    border: on ? `1px solid ${ACCENT}` : '1px solid var(--border-subtle)',
-                                                                    color: on ? ACCENT : 'var(--text-muted)',
-                                                                }}
-                                                            >
-                                                                {g}
-                                                            </button>
-                                                        );
-                                                    })}
-                                                </div>
-                                            )}
-                                        </>
-                                    );
-                                })()}
-
-                                <div style={{
-                                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                                    gap: 12, flexWrap: 'wrap', paddingTop: 12, borderTop: '1px solid var(--border-subtle)',
-                                }}>
-                                    <div>
-                                        <span style={{ fontFamily: MONO, fontSize: 22, fontWeight: 800, color: ACCENT }}>
-                                            {livePreview?.calories || 0}
+                                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '2px 10px', flexWrap: 'wrap' }}>
+                                    <span>
+                                        <strong style={{ fontFamily: MONO, fontSize: 22, fontWeight: 800, color: ACCENT }}>{livePreview?.calories || 0}</strong>
+                                        <span style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 4 }}>
+                                            kcal{portionMode === 'unit' ? ` · ${Math.round(effectiveGrams)}${selectedIsLiquid ? 'ml' : 'g'}` : ''}
                                         </span>
-                                        <span style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 4 }}>kcal</span>
-                                        <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO, marginTop: 2 }}>
-                                            P {livePreview?.protein_g || 0} · C {livePreview?.carbs_g || 0} · F {livePreview?.fat_g || 0}
-                                        </div>
-                                    </div>
-                                    <button
-                                        type="submit"
-                                        className="btn-ghost cal-add-btn"
-                                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: '10px 16px', fontSize: 13 }}
-                                    >
-                                        <Plus size={15} /> Add another item
-                                    </button>
+                                    </span>
+                                    <span style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: MONO }}>
+                                        P {livePreview?.protein_g || 0} · C {livePreview?.carbs_g || 0} · F {livePreview?.fat_g || 0}
+                                    </span>
                                 </div>
+                                {/* Lets the keyboard's Enter key put this food on the plate */}
+                                <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
                             </motion.div>
                         )}
                     </AnimatePresence>
 
-                    {plateItems.length > 0 && !(phoneFoodSheet && isSearching) && (
+                    {plate.length > 0 && !(phoneFoodSheet && isSearching) && (
                         <div className="cal-plate">
                             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '4px 8px', flexWrap: 'wrap' }}>
                                 <Label style={{ whiteSpace: 'nowrap' }}>{mealLabel} plate · {plateItems.length} item{plateItems.length === 1 ? '' : 's'}</Label>
@@ -1877,21 +1721,27 @@ const Calories = () => {
 
                     {plateItems.length > 0 && !(phoneFoodSheet && isSearching) && (
                         <div className="cal-plate-footer">
+                                {selectedFood && (
+                                    <button
+                                        type="button"
+                                        className="btn-ghost cal-more-btn"
+                                        onClick={() => { commitPendingToPlate(); foodSearchRef.current?.focus(); }}
+                                    >
+                                        <Plus size={16} /> Add more
+                                    </button>
+                                )}
                                 <button
                                     type="button"
                                     onClick={handleLogPlate}
                                     disabled={loggingPlate}
-                                    className="btn-primary"
-                                    style={{
-                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-                                        padding: '12px 16px', fontSize: 14, width: '100%', opacity: loggingPlate ? 0.7 : 1,
-                                    }}
+                                    className="btn-primary cal-log-btn"
+                                    style={{ opacity: loggingPlate ? 0.7 : 1 }}
                                 >
-                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                                        {loggingPlate ? <Loader2 size={16} className="spin-animation" /> : <Check size={16} />}
-                                        {loggingPlate ? 'Logging…' : `Log to ${mealLabel}`}
+                                    {loggingPlate ? <Loader2 size={17} className="spin-animation" /> : <Check size={17} />}
+                                    <span>
+                                        <strong>{loggingPlate ? 'Logging…' : `Log to ${mealLabel}`}</strong>
+                                        <small>{fmt(plateTotals.calories)} kcal</small>
                                     </span>
-                                    <span style={{ fontFamily: MONO, fontWeight: 800 }}>{fmt(plateTotals.calories)} kcal</span>
                                 </button>
                         </div>
                     )}
@@ -4224,8 +4074,53 @@ const Calories = () => {
                     bottom: calc(-1 * var(--modal-pad-b, 24px));
                     margin: 0 calc(-1 * var(--modal-pad-x, 24px)) calc(-1 * var(--modal-pad-b, 24px));
                     padding: 14px var(--modal-pad-x, 24px) var(--modal-pad-b, 24px);
-                    background: linear-gradient(to bottom, transparent, var(--surface-elevated) 18px);
+                    background: linear-gradient(to bottom, transparent, var(--surface-elevated) 12px);
                     z-index: 2;
+                    display: flex;
+                    gap: 8px;
+                }
+                .cal-more-btn {
+                    flex-shrink: 0;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    min-height: 52px;
+                    padding: 0 14px;
+                    font-size: 14px;
+                    background: var(--surface-elevated);
+                }
+                .cal-log-btn {
+                    flex: 1;
+                    min-width: 0;
+                    min-height: 52px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 10px;
+                    padding: 6px 12px;
+                }
+                .cal-log-btn > span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; }
+                .cal-log-btn strong { font-size: 14px; }
+                .cal-log-btn small { font-size: 12px; font-family: var(--font-mono); opacity: 0.9; }
+                .cal-editor {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                    padding: 12px;
+                    border-radius: 16px;
+                    background: var(--surface-input);
+                    border: 1px solid var(--border-subtle);
+                }
+                .cal-editor-remove {
+                    flex-shrink: 0;
+                    min-height: 40px;
+                    padding: 0 8px;
+                    border: none;
+                    background: none;
+                    color: var(--text-muted);
+                    font: inherit;
+                    font-size: 13px;
+                    cursor: pointer;
                 }
                 .cal-plate-row {
                     display: flex;
