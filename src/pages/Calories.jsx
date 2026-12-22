@@ -2164,71 +2164,74 @@ const Calories = () => {
                     {/* Unified Daily Nutrition: Hero & Macros */}
                     <motion.section
                         className="gradient-border glow-purple cal-card-nutrition"
-                        style={{ ...card, display: 'flex', flexDirection: 'column', gap: 16 }}
+                        style={{ ...card, display: 'flex', flexDirection: 'column', gap: isPhone ? 14 : 16, padding: isPhone ? 16 : card.padding }}
                         initial={{ opacity: 0, y: 14 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.05, type: 'spring', stiffness: 300, damping: 25 }}
                     >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-                            <Ring pct={ringPct} color={ringColor}>
-                                <span style={{ fontFamily: MONO, fontSize: 26, fontWeight: 800, lineHeight: 1, color: 'var(--text-primary)' }}>
-                                    {fmt(totalIntake)}
-                                </span>
-                                <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-                                    of {fmt(totalBurn)} kcal
-                                </span>
-                            </Ring>
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                                <Label>Net balance</Label>
-                                <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                                    <span style={{ fontFamily: MONO, fontSize: 28, fontWeight: 800, lineHeight: 1, color: isDeficit ? GREEN : AMBER }}>
-                                        {netBalance > 0 ? '+' : ''}{fmt(netBalance)}
-                                    </span>
-                                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>kcal</span>
+                        {(() => {
+                            // On phones these sit beside the ring, which keeps the card short
+                            const breakdown = (
+                                <div style={{
+                                    display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)',
+                                    ...(isPhone ? { marginTop: 12 } : { paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }),
+                                }}>
+                                    {[
+                                        { label: 'Intake', value: totalIntake, color: ACCENT },
+                                        { label: 'BMR', value: dailySummary.expectedBmr, color: 'var(--text-primary)' },
+                                        { label: 'Exercise', value: exerciseBurn, color: AMBER, prefix: '+' },
+                                    ].map((s, i) => (
+                                        <div key={s.label} style={{
+                                            textAlign: isPhone ? 'left' : 'center', padding: isPhone ? 0 : '0 4px', minWidth: 0,
+                                            borderLeft: !isPhone && i > 0 ? '1px solid var(--border-subtle)' : 'none',
+                                        }}>
+                                            <div style={{ fontFamily: MONO, fontSize: isPhone ? 14 : 17, fontWeight: 800, color: s.color }}>
+                                                {s.prefix || ''}{fmt(s.value)}
+                                            </div>
+                                            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>{s.label}</div>
+                                        </div>
+                                    ))}
                                 </div>
-                                <span style={{
-                                    display: 'inline-block', marginTop: 8, padding: '2px 9px', borderRadius: 9999,
-                                    fontSize: 11, fontWeight: 700,
-                                    background: isDeficit ? 'rgba(34,197,94,0.12)' : 'rgba(245,158,11,0.12)',
-                                    color: isDeficit ? GREEN : AMBER,
-                                }}>
-                                    {isDeficit ? 'Deficit' : 'Surplus'}
-                                </span>
-                            </div>
-                        </div>
+                            );
 
-                        <div style={{
-                            display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)',
-                            paddingTop: 14, borderTop: '1px solid var(--border-subtle)',
-                        }}>
-                            {[
-                                { label: 'Intake', value: totalIntake, color: ACCENT },
-                                { label: 'BMR', value: dailySummary.expectedBmr, color: 'var(--text-primary)' },
-                                { label: 'Exercise', value: exerciseBurn, color: AMBER, prefix: '+' },
-                            ].map((s, i) => (
-                                <div key={s.label} style={{
-                                    textAlign: 'center', padding: '0 4px',
-                                    borderLeft: i > 0 ? '1px solid var(--border-subtle)' : 'none',
-                                }}>
-                                    <div style={{ fontFamily: MONO, fontSize: 17, fontWeight: 800, color: s.color }}>
-                                        {s.prefix || ''}{fmt(s.value)}
+                            return (
+                                <>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: isPhone ? 14 : 18 }}>
+                                        <Ring pct={ringPct} color={ringColor} size={isPhone ? 108 : 128}>
+                                            <span style={{ fontFamily: MONO, fontSize: isPhone ? 23 : 26, fontWeight: 800, lineHeight: 1, color: 'var(--text-primary)' }}>
+                                                {fmt(totalIntake)}
+                                            </span>
+                                            <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                                                of {fmt(totalBurn)}
+                                            </span>
+                                        </Ring>
+                                        <div style={{ minWidth: 0, flex: 1 }}>
+                                            <Label>Net balance</Label>
+                                            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                                                <span style={{ fontFamily: MONO, fontSize: isPhone ? 26 : 28, fontWeight: 800, lineHeight: 1, color: isDeficit ? GREEN : AMBER }}>
+                                                    {netBalance > 0 ? '+' : ''}{fmt(netBalance)}
+                                                </span>
+                                                <span style={{
+                                                    padding: '2px 9px', borderRadius: 9999, fontSize: 11, fontWeight: 700,
+                                                    background: isDeficit ? 'rgba(34,197,94,0.12)' : 'rgba(245,158,11,0.12)',
+                                                    color: isDeficit ? GREEN : AMBER,
+                                                }}>
+                                                    {isDeficit ? 'Deficit' : 'Surplus'}
+                                                </span>
+                                            </div>
+                                            {isPhone && breakdown}
+                                        </div>
                                     </div>
-                                    <Label style={{ fontSize: 10 }}>{s.label}</Label>
-                                </div>
-                            ))}
-                        </div>
+                                    {!isPhone && breakdown}
+                                </>
+                            );
+                        })()}
 
-                        {/* Macros */}
+                        {/* Macros: one row of five, each value shown once */}
                         <div style={{
-                            display: 'flex', flexDirection: 'column', gap: 12,
-                            paddingTop: 14, borderTop: '1px solid var(--border-subtle)',
+                            display: 'flex', flexDirection: 'column', gap: 10,
+                            paddingTop: isPhone ? 12 : 14, borderTop: '1px solid var(--border-subtle)',
                         }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                <Label>Macros</Label>
-                                <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO }}>
-                                    {Math.round(macroKcal)} kcal logged
-                                </span>
-                            </div>
                             <div style={{
                                 display: 'flex', height: 8, borderRadius: 9999, overflow: 'hidden',
                                 background: 'var(--border-subtle)', gap: 2,
@@ -2237,25 +2240,25 @@ const Calories = () => {
                                 <div style={{ width: `${cPct}%`, background: GREEN, transition: 'width .4s ease' }} />
                                 <div style={{ width: `${fPct}%`, background: AMBER, transition: 'width .4s ease' }} />
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(60px, 1fr))', gap: 8 }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 4 }}>
                                 {[
                                     { label: 'Protein', value: dailySummary.totalProtein, color: '#6366f1', pct: pPct },
                                     { label: 'Carbs', value: dailySummary.totalCarbs, color: GREEN, pct: cPct },
                                     { label: 'Fat', value: dailySummary.totalFat, color: AMBER, pct: fPct },
-                                    { label: 'Fiber', value: dailySummary.totalFiber || 0, color: FIBER_COLOR, pct: null },
-                                    { label: 'Sugar', value: dailySummary.totalSugar || 0, color: SUGAR_COLOR, pct: null },
+                                    { label: 'Fiber', value: dailySummary.totalFiber || 0, color: FIBER_COLOR },
+                                    { label: 'Sugar', value: dailySummary.totalSugar || 0, color: SUGAR_COLOR },
                                 ].map((m) => (
-                                    <div key={m.label}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                                            <span style={{ width: 6, height: 6, borderRadius: '50%', background: m.color }} />
-                                            <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>{m.label}</span>
+                                    <div key={m.label} style={{ textAlign: 'center', minWidth: 0 }}>
+                                        <div style={{ fontFamily: MONO, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
+                                            {Math.round(m.value)}<span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>g</span>
                                         </div>
-                                        <div style={{ fontFamily: MONO, fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
-                                            {Math.round(m.value)}<span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>g</span>
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
+                                            <span style={{ width: 6, height: 6, borderRadius: '50%', background: m.color, flexShrink: 0 }} />
+                                            {m.label}
                                         </div>
-                                        <span style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: MONO }}>
-                                            {m.pct !== null ? `${m.pct}%` : `${Math.round(m.value)}g`}
-                                        </span>
+                                        {m.pct !== undefined && (
+                                            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO }}>{m.pct}%</div>
+                                        )}
                                     </div>
                                 ))}
                             </div>
