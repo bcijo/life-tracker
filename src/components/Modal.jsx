@@ -148,7 +148,7 @@ const Modal = ({ isOpen, onClose, title, children, maxWidth = '400px', fill = fa
                         background: var(--border-subtle);
                         box-shadow: inset 0 0 0 1px var(--surface-input-border);
                     }
-                    .lt-modal-close { top: 12px; right: 12px; }
+                    .lt-modal-close { top: 10px; right: 10px; width: 40px; height: 40px; }
                     .lt-modal-body {
                         --modal-pad-x: 18px;
                         --modal-pad-b: calc(20px + env(safe-area-inset-bottom, 0px));
@@ -164,7 +164,7 @@ const Modal = ({ isOpen, onClose, title, children, maxWidth = '400px', fill = fa
                         flex-direction: column;
                         padding-top: 10px;
                     }
-                    .lt-modal-panel.is-fill .lt-modal-close { top: 22px; }
+                    .lt-modal-panel.is-fill .lt-modal-close { top: 20px; }
                 }
 
                 @keyframes ltModalFadeIn {

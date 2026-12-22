@@ -169,11 +169,11 @@ const SavedFoodsTab = ({ foodCatalog, onUpdateFood, onAddToToday }) => {
             padding: '9px 2px', borderRadius: 12, background: 'var(--surface-input)',
             border: '1px solid var(--border-subtle)',
         }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 600, color: 'var(--text-muted)' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>
                 <span style={{ width: 6, height: 6, borderRadius: 9999, background: color }} />{label}
             </span>
             <span style={{ fontFamily: MONO, fontSize: 14, fontWeight: 800, color: 'var(--text-primary)' }}>
-                {round1(value)}<span style={{ fontSize: 10, color: 'var(--text-muted)' }}>g</span>
+                {round1(value)}<span style={{ fontSize: 11, color: 'var(--text-muted)' }}>g</span>
             </span>
         </div>
     );
@@ -245,7 +245,7 @@ const SavedFoodsTab = ({ foodCatalog, onUpdateFood, onAddToToday }) => {
                             </div>
                             <span style={{ fontFamily: MONO, fontSize: 14, fontWeight: 800, color: 'var(--text-primary)' }}>
                                 {Math.round(Number(f.calories_per_100g) || 0)}
-                                <span style={{ fontSize: 10, color: 'var(--text-muted)' }}> kcal</span>
+                                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}> kcal</span>
                             </span>
                         </button>
                     ))}
@@ -266,7 +266,7 @@ const SavedFoodsTab = ({ foodCatalog, onUpdateFood, onAddToToday }) => {
                                 onClick={startEdit}
                                 style={{
                                     alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 5,
-                                    padding: '6px 10px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                                    minHeight: 40, padding: '6px 12px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700,
                                     color: 'var(--text-secondary)', background: 'var(--surface-input)',
                                     border: '1px solid var(--border-subtle)', marginRight: 4,
                                 }}

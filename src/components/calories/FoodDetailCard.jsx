@@ -81,7 +81,7 @@ const FoodDetailCard = ({ item, foodCatalog = [], headerAction = null, footer = 
     return (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                             {/* Header */}
-                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, paddingRight: 28 }}>
+                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, paddingRight: 40 }}>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                         <span style={{
@@ -181,17 +181,17 @@ const FoodDetailCard = ({ item, foodCatalog = [], headerAction = null, footer = 
                                     >
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                                             <span style={{ width: 6, height: 6, borderRadius: 9999, background: m.color }} />
-                                            <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)' }}>{m.label}</span>
+                                            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>{m.label}</span>
                                         </div>
                                         <div style={{ fontFamily: MONO, fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>
-                                            {m.value}<span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 1 }}>g</span>
+                                            {m.value}<span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 1 }}>g</span>
                                         </div>
                                         {m.kcal !== null ? (
-                                            <span style={{ fontSize: 9, color: 'var(--text-muted)', fontFamily: MONO }}>
+                                            <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: MONO }}>
                                                 {m.kcal} kcal
                                             </span>
                                         ) : (
-                                            <span style={{ fontSize: 9, color: 'var(--text-muted)', opacity: 0.6 }}>
+                                            <span style={{ fontSize: 11, color: 'var(--text-muted)', opacity: 0.6 }}>
                                                 —
                                             </span>
                                         )}

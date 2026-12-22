@@ -48,6 +48,7 @@ const MealPicker = ({ value, onChange, ariaLabel = 'Meal', row = false }) => {
                 justify-content: center;
                 gap: 5px;
                 min-width: 0;
+                min-height: 40px;
                 padding: 8px 6px;
                 border-radius: 12px;
                 border: 1px solid var(--border-subtle);

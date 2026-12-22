@@ -135,6 +135,7 @@ const PortionEditor = ({ unitInfo, isLiquid, mode, onModeChange, amount, onAmoun
                     background: var(--surface-elevated);
                 }
                 .portion-stepper input {
+                    height: 100%;
                     width: 5ch;
                     border: none;
                     background: transparent;
