@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X, Plus } from 'lucide-react';
+import { Search, X, Plus, Check } from 'lucide-react';
 import Modal from '../Modal';
 import FoodForm from './FoodForm';
 import { FoodRow, MealPick, caloriesOf, num } from './parts';
@@ -153,24 +153,31 @@ const AddFoodSheet = ({ isOpen, onClose, meal, setMeal, plate, setPlate, date, l
             </>
         );
     } else {
-        const canRepeat = previous && previous.items.some((i) => !onPlate(i.key));
+        const repeated = previous && previous.items.every((i) => onPlate(i.key));
+        // Stays in place once picked, so the list below doesn't jump; a second tap unpicks
+        const repeat = () => (repeated
+            ? setPlate((now) => now.filter((p) => !previous.items.some((i) => i.key === p.key)))
+            : put(previous.items));
         const before = previous && describeDay(previous.date);
         list = (
             <>
                 {extras.map(row)}
-                {canRepeat && (
-                    <div className="c-food">
+                {previous && (
+                    <div className={`c-food ${repeated ? 'is-on' : ''}`}>
                         <div className="c-food-line">
                             <button
                                 type="button"
                                 className="c-food-main"
-                                onClick={() => put(previous.items)}
+                                onClick={repeat}
+                                aria-pressed={repeated}
                                 aria-label={`Same as ${before.isYesterday ? 'yesterday' : before.name}: ${mealLine(previous.entries)}, ${num(previous.calories)} calories`}
                             >
                                 <b>Same as {before.isYesterday && day.isToday ? 'yesterday' : before.short}</b>
                                 <span>{mealLine(previous.entries)} · {num(previous.calories)} calories</span>
                             </button>
-                            <button type="button" className="c-plus" tabIndex={-1} aria-hidden="true" onClick={() => put(previous.items)}><span><Plus size={18} /></span></button>
+                            <button type="button" className="c-plus" tabIndex={-1} aria-hidden="true" onClick={repeat}>
+                                <span>{repeated ? <Check size={18} /> : <Plus size={18} />}</span>
+                            </button>
                         </div>
                     </div>
                 )}
