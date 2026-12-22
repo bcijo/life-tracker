@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { MEALS } from '../../lib/meals';
 
 /**
- * Meal chooser. By default a 3 × 2 grid of chips (one row on wider screens).
+ * Meal chooser. By default a 3 × 2 grid of chips.
  * With `row`, a single swipeable line that keeps the selected meal in view,
  * for places where height matters.
  */
@@ -38,9 +38,6 @@ const MealPicker = ({ value, onChange, ariaLabel = 'Meal', row = false }) => {
                 display: grid;
                 grid-template-columns: repeat(3, minmax(0, 1fr));
                 gap: 6px;
-            }
-            @media (min-width: 560px) {
-                .meal-picker { grid-template-columns: repeat(6, minmax(0, 1fr)); }
             }
             .meal-chip {
                 display: flex;
