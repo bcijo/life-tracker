@@ -1152,6 +1152,41 @@ export default function useCalories(selectedDateStr = null) {
     }, [waterLogs, activeDate, deleteWaterLog]);
 
     /**
+     * Take a food, exercise or water entry off the screen without deleting it
+     * yet. Returns `commit` (delete it for good) and `restore` (put it back),
+     * so the caller can offer an Undo. Returns null if the entry isn't found.
+     */
+    const stashLog = useCallback((id) => {
+        // Water can be held in either list, or both
+        const fromLogs = logs.find(x => x.id === id);
+        const fromWater = waterLogs.find(x => x.id === id);
+        if (!fromLogs && !fromWater) return null;
+
+        const apply = (setter, cacheKey, change) => setter(prev => {
+            const next = change(prev);
+            try {
+                localStorage.setItem(cacheKey, JSON.stringify(next));
+            } catch {}
+            return next;
+        });
+        const without = (prev) => prev.filter(x => x.id !== id);
+        const putBack = (entry) => (prev) => (prev.some(x => x.id === id)
+            ? prev
+            : [entry, ...prev].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))));
+
+        if (fromLogs) apply(setLogs, LOGS_CACHE_KEY, without);
+        if (fromWater) apply(setWaterLogs, WATER_LOGS_CACHE_KEY, without);
+
+        return {
+            commit: () => (fromWater ? deleteWaterLog(id) : deleteCalorieLog(id)),
+            restore: () => {
+                if (fromLogs) apply(setLogs, LOGS_CACHE_KEY, putBack(fromLogs));
+                if (fromWater) apply(setWaterLogs, WATER_LOGS_CACHE_KEY, putBack(fromWater));
+            },
+        };
+    }, [logs, waterLogs, deleteCalorieLog, deleteWaterLog]);
+
+    /**
      * Save BMR & Body Settings
      */
     const saveBmrSettings = useCallback(async (newSettings) => {
@@ -1418,6 +1453,7 @@ export default function useCalories(selectedDateStr = null) {
         addFoodIntake,
         addExerciseBurn,
         deleteCalorieLog,
+        stashLog,
         addWater,
         deleteWaterLog,
         undoLastWater,

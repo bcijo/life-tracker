@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format, subDays, parseISO } from 'date-fns';
@@ -42,6 +42,7 @@ import SavedFoodsTab from '../components/calories/SavedFoodsTab';
 import FoodDetailCard from '../components/calories/FoodDetailCard';
 import MealPicker from '../components/calories/MealPicker';
 import DateStepper from '../components/calories/DateStepper';
+import UndoToast from '../components/calories/UndoToast';
 import { MEALS, defaultMealForNow } from '../lib/meals';
 
 const MONO = "var(--font-mono)";
@@ -194,9 +195,8 @@ const Calories = () => {
         updateSavedFood,
         addFoodIntake,
         addExerciseBurn,
-        deleteCalorieLog,
+        stashLog,
         addWater,
-        deleteWaterLog,
         undoLastWater,
         logDailyWeight,
         deleteDailyWeight,
@@ -293,6 +293,65 @@ const Calories = () => {
     /* ── BMR modal ── */
     const [showBmr, setShowBmr] = useState(false);
     const [bmrForm, setBmrForm] = useState(bmrSettings);
+
+    /* ── Delete with Undo: entries leave the screen at once, and are deleted
+       from the database only after the Undo message has gone ── */
+    const [undo, setUndo] = useState(null); // { message, onUndo }
+    const pendingDelete = useRef(null);
+    const undoTimer = useRef(null);
+
+    const flushPendingDelete = useCallback(() => {
+        const pending = pendingDelete.current;
+        pendingDelete.current = null;
+        pending?.commit();
+    }, []);
+
+    const showUndo = (message, onUndo) => {
+        clearTimeout(undoTimer.current);
+        setUndo({
+            message,
+            onUndo: () => {
+                clearTimeout(undoTimer.current);
+                setUndo(null);
+                onUndo();
+            },
+        });
+        undoTimer.current = setTimeout(() => {
+            flushPendingDelete();
+            setUndo(null);
+        }, 6000);
+    };
+
+    const removeEntry = (item) => {
+        flushPendingDelete(); // only one delete can be waiting at a time
+        const stash = stashLog(item.id);
+        if (!stash) return;
+        pendingDelete.current = stash;
+        showUndo(`Removed ${item.name}`, () => {
+            pendingDelete.current = null;
+            stash.restore();
+        });
+    };
+
+    const clearWeight = async () => {
+        const previous = todayWeightLog;
+        if (!previous) return;
+        flushPendingDelete();
+        await deleteDailyWeight(selectedDate);
+        showUndo(`Removed weigh-in ${previous.weight_kg} kg`, () => {
+            logDailyWeight({ weight_kg: previous.weight_kg, date: previous.date, note: previous.note || '' });
+        });
+    };
+
+    // Leaving the page finishes any waiting delete
+    useEffect(() => {
+        window.addEventListener('pagehide', flushPendingDelete);
+        return () => {
+            window.removeEventListener('pagehide', flushPendingDelete);
+            clearTimeout(undoTimer.current);
+            flushPendingDelete();
+        };
+    }, [flushPendingDelete]);
 
     /* ── Water tracker state ── */
     const [customWaterInput, setCustomWaterInput] = useState('');
@@ -1897,7 +1956,7 @@ const Calories = () => {
                         {todayWeightLog && (
                             <button
                                 type="button"
-                                onClick={() => deleteDailyWeight(selectedDate)}
+                                onClick={clearWeight}
                                 style={{
                                     background: 'transparent', border: 'none', color: 'var(--text-muted)',
                                     fontSize: 11, cursor: 'pointer', padding: '4px 6px',
@@ -2078,7 +2137,7 @@ const Calories = () => {
                     type="button"
                     onClick={(e) => {
                         e.stopPropagation();
-                        isWater ? deleteWaterLog(item.id) : deleteCalorieLog(item.id);
+                        removeEntry(item);
                     }}
                     aria-label={`Remove ${item.name}`}
                     className="cal-del"
@@ -2758,6 +2817,8 @@ const Calories = () => {
                 </div>
             </div>
 
+            {undo && <UndoToast message={undo.message} onUndo={undo.onUndo} />}
+
             {/* Add Food / Exercise / Weight Modal */}
             <Modal
                 isOpen={showAddModal}
@@ -3237,9 +3298,8 @@ const Calories = () => {
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        const idToDelete = selectedFoodLog.id;
+                                        removeEntry(selectedFoodLog);
                                         setSelectedFoodLog(null);
-                                        deleteCalorieLog(idToDelete);
                                     }}
                                     style={{
                                         padding: '11px 16px', borderRadius: 12,
