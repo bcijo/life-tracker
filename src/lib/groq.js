@@ -1734,3 +1734,32 @@ export async function suggestHabitEmojisAI(habitName) {
     // Keep short, non-ASCII strings only (an emoji, possibly with a joiner)
     return list.map((e) => String(e).trim()).filter((e) => e && e.length <= 8 && !/[A-Za-z0-9]/.test(e)).slice(0, 5);
 }
+
+/**
+ * Generates a single gentle, low friction micro step nudge for an uncompleted
+ * habit (e.g. "Just open LeetCode and read one question.").
+ */
+export async function suggestHabitNudgeAI(habitName, { timeOfDay = 'morning', variant = 0 } = {}) {
+    const apiKey = import.meta.env.VITE_GROQ_API_KEY;
+    if (!apiKey) {
+        throw new Error('VITE_GROQ_API_KEY is missing');
+    }
+
+    const cleanName = String(habitName || '').trim().slice(0, 80);
+    const jsonStr = await callGroq(
+        [{
+            role: 'user',
+            content: `Habit: "${cleanName}"\nTime of day: ${timeOfDay}\nVariation: ${variant}\nReturn strictly JSON: {"nudge": "..."}`,
+        }],
+        'You write one gentle, tiny starter nudge to help someone begin a habit they have not done today. Lower the bar dramatically so just starting counts (for example: "Just open LeetCode and read one question. Even understanding the prompt counts today."). Write 1 or 2 short warm sentences, max 160 characters. Do not use emojis, quotes, hyphens, en dashes, or em dashes.',
+        true
+    );
+    const parsed = extractJsonObject(jsonStr);
+    const clean = String(parsed?.nudge || '')
+        .replace(/[—–-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if (!clean) throw new Error('Empty nudge');
+    return clean;
+}
+

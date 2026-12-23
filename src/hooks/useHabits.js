@@ -164,9 +164,8 @@ function useHabits() {
     // Change a habit's emoji (needs the Vital Seven migration to be saved)
     const updateHabitEmoji = async (id, emoji) => update(id, { emoji });
 
-    // Every user gets the Vital Seven. Runs once per session after habits load:
-    // adds any that are missing, tags same-named habits from before, and
-    // backfills the last 60 days of progress for friends.
+    // Backfill the last 60 days of Vital Seven progress for friends only if the
+    // user already chose to track any Vital Seven habits.
     useEffect(() => {
         if (loading) return undefined;
         let cancelled = false;
@@ -177,16 +176,7 @@ function useHabits() {
             vitalSetupDone.add(userId);
 
             const current = habits || [];
-            for (const def of VITAL_SEVEN.habits) {
-                const match = current.find((h) => vitalDefOf(h)?.key === def.key);
-                if (!match) {
-                    await addHabit(def.name, def.activeDays, def.timeOfDay, { emoji: def.emoji, packKey: def.key });
-                } else if (!match.pack_key && !String(match.id).startsWith('temp-')) {
-                    // A same-named habit (e.g. added from the old starter pack): tag it
-                    const res = await update(match.id, { pack_key: def.key, emoji: match.emoji || def.emoji });
-                    if (res?.error) break; // columns not there yet; name matching still works
-                }
-            }
+            if (!current.some((h) => isVitalHabit(h))) return;
 
             const days = Array.from({ length: 60 }, (_, i) => {
                 const d = new Date();
@@ -379,8 +369,6 @@ function useHabits() {
     };
 
     const deleteHabit = async (id) => {
-        const target = habits.find((h) => h.id === id);
-        if (isVitalHabit(target)) return { error: 'The Vital Seven can\'t be deleted' };
         return await remove(id);
     };
 

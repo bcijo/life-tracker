@@ -17,7 +17,7 @@ export const VITAL_SEVEN = {
         { key: 'water', name: 'Drink a glass of water', hint: 'First thing after waking', timeOfDay: 'morning', emoji: '💧' },
         { key: 'meditate', name: 'Meditate 10 minutes', hint: 'Sit quietly, follow your breath', timeOfDay: 'morning', emoji: '🧘' },
         { key: 'steps', name: 'Walk 10,000 steps', hint: 'Spread through the day', timeOfDay: 'evening', emoji: '👟' },
-        { key: 'eat-healthy', name: 'Eat healthy', hint: 'Home-cooked meals, no junk food', timeOfDay: 'evening', emoji: '🥗' },
+        { key: 'eat-healthy', name: 'Eat healthy', hint: 'Home cooked meals, no junk food', timeOfDay: 'evening', emoji: '🥗' },
         { key: 'no-screens', name: 'No screens before bed', hint: 'Phone down 30 minutes before sleep', timeOfDay: 'evening', emoji: '📵' },
         { key: 'sleep-on-time', name: 'Sleep on time', hint: 'In bed by 11 pm', timeOfDay: 'evening', emoji: '😴' },
     ].map((h) => ({ ...h, activeDays: EVERY_DAY })),
