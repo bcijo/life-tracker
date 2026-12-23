@@ -6,7 +6,7 @@ A personal all-in-one life management web app (installable as a PWA) for trackin
 
 - **Habits** – streaks, gamification, bento-grid layout, reordering, pause/active-day scheduling, shareable cards, and "duo pacts" with friends.
 - **Finances** – expenses with category cards, budgets, recurring expenses, bank accounts, shopping lists and analytics. Includes a bill splitter.
-- **Calories** – food log, nutrition details, saved foods, an Indian food catalogue, and nutrition-label scanning (Tesseract OCR + Groq LLM).
+- **Calories** – food log, nutrition details, saved foods, an Indian food catalogue, and nutrition-label scanning (Tesseract OCR + Groq LLM). A cut, maintain or bulk plan with meal targets, trends, InBody scans read from a photo, and advice with an evening update.
 - **Todos** – tasks with deadlines and difficulty levels.
 - **Journal** – journal entries.
 - **Assistant** – Groq-powered chat that knows the app and can query your data (read-only SQL).
@@ -36,7 +36,7 @@ npm run dev
 
 ### Database setup
 
-Run the SQL files in `src/lib/` in your Supabase SQL editor, starting with `schema.sql`, then the feature schemas (`social-schema.sql`, `calories_schema.sql`, `journal_entries_schema.sql`, `create_ai_tables.sql`, etc.) and the `add_*` migrations as needed.
+Run the SQL files in `src/lib/` in your Supabase SQL editor, starting with `schema.sql`, then the feature schemas (`social-schema.sql`, `calories_schema.sql`, `calorie_plan_migration.sql`, `journal_entries_schema.sql`, `create_ai_tables.sql`, etc.) and the `add_*` migrations as needed.
 
 ### Scripts
 

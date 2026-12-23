@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
     Sparkles, 
@@ -231,14 +232,23 @@ const DaySummaryCard = ({ text }) => {
    MAIN COMPONENT
    ═══════════════════════════════════════════ */
 const Assistant = () => {
+    const location = useLocation();
+    const navigate = useNavigate();
     const [messages, setMessages] = useState(() => {
+        let earlier = [];
         try {
             const saved = sessionStorage.getItem('lifetracker_ai_chat');
-            return saved ? JSON.parse(saved).filter(m => !m.kind && m.content !== DAY_SUMMARY_LABEL) : [];
-        } catch {
-            return [];
-        }
+            earlier = saved ? JSON.parse(saved).filter(m => !m.kind && m.content !== DAY_SUMMARY_LABEL) : [];
+        } catch { /* start with an empty chat */ }
+        // 'Continue chat' on the Calories page brings its advice along
+        const advice = location.state?.advice;
+        if (!advice || earlier[earlier.length - 1]?.content === advice.text) return earlier;
+        return [...earlier, { role: 'assistant', content: advice.text, followUps: advice.asks }];
     });
+    useEffect(() => {
+        // Once it's in the chat, reloading the page shouldn't add it again
+        if (location.state?.advice) navigate(location.pathname, { replace: true, state: null });
+    }, [location, navigate]);
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
     const [currentQueryLogs, setCurrentQueryLogs] = useState([]);

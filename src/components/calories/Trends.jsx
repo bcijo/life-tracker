@@ -1,195 +1,301 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { format, parseISO } from 'date-fns';
-import { ChevronLeft } from 'lucide-react';
-import { BarChart, LineChart } from './Charts';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { EnergyChart, LineChart, Spark, dateScale, usePick } from './Charts';
 import { num, one, litres } from './parts';
-import { RANGES, NUTRIENTS, buildTrends, toBars } from '../../lib/trends';
+import { NUTRIENTS, RANGES, buildTrends } from '../../lib/trends';
+
+const TABS = [
+    { id: 'energy', label: 'Energy' },
+    { id: 'food', label: 'Food' },
+    { id: 'body', label: 'Body' },
+];
+const TOPICS = { bmr: 'BMR', meals: 'Meals', foods: 'Foods', nutrients: 'Nutrients', weight: 'Weight', water: 'Water', exercise: 'Exercise' };
+const AT_MEAL = {
+    breakfast: 'a day at breakfast', lunch: 'a day at lunch', snack: 'a day from snacks', dinner: 'a day at dinner',
+    pre_workout: 'a day before workouts', post_workout: 'a day after workouts',
+};
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const listOf = (range) => (range.days > 31 ? 'week' : 'day');
+const lower = (s) => s[0].toLowerCase() + s.slice(1);
+const grams = (v) => `${v < 10 ? one(v) : num(v)} g`;
+const percent = (share) => (share < 0.01 ? 'Under 1%' : `${Math.round(share * 100)}%`);
+const dayMonth = (date) => format(parseISO(date), 'd MMM');
+const weightWords = (w) => (Math.abs(w.change) < 0.05 ? 'Steady' : `${one(Math.abs(w.change))} kg ${w.change < 0 ? 'lighter' : 'heavier'}`);
+const reachedWords = (goal, reached, days, unit = '') => `Your goal is ${goal}. ${reached ? `You reached it on ${reached} of ${plural(days, 'day')}${unit}` : "You didn't reach it in this time"}.`;
+const balanceWord = (v) => (v > 0 ? 'surplus' : 'deficit');
+
+const Figure = ({ value, children, note }) => (
+    <section className="c-lead">
+        <b>{value}</b>
+        <span>{children}</span>
+        {note && <p>{note}</p>}
+    </section>
+);
+
+const Chips = ({ items, value, onPick, label }) => (
+    <div className="c-chip-row" role="group" aria-label={label}>
+        {items.map((i) => <button key={i.id} type="button" className="c-chip" aria-pressed={i.id === value} onClick={() => onPick(i.id)}>{i.label}</button>)}
+    </div>
+);
+
+/** One line in a list. The arrow's space is kept on every row, so the numbers line up. */
+const Row = ({ title, sub, value, unit, tone = '', spark, onOpen }) => {
+    const Tag = onOpen ? 'button' : 'div';
+    return (
+        <li className={`c-row ${tone}`}>
+            <Tag className="c-row-main" {...(onOpen && { type: 'button', onClick: onOpen })}>
+                <span className="c-row-text"><span className="c-row-title">{title}</span>{sub && <span className="c-row-sub">{sub}</span>}</span>
+                {spark && <Spark points={spark} />}
+                <span className="c-row-value">{value}{unit && <small>{unit}</small>}</span>
+                <span className="c-go">{onOpen && <ChevronRight size={18} aria-hidden="true" />}</span>
+            </Tag>
+        </li>
+    );
+};
+
+const Empty = ({ range, onBack }) => (
+    <div className="c-empty">
+        <p>No food logged in {range.name}. Log a meal today and it shows up here tomorrow.</p>
+        <button type="button" className="c-btn" onClick={onBack}>Add a meal</button>
+    </div>
+);
+
+// ── Energy ──────────────────────────────────────────────────
+
+const Energy = ({ t, range, onTopic, onOpenDay }) => {
+    const { energyPoints: points, ticks } = t;
+    const x = dateScale(ticks.map((k) => k.date));
+    const pick = usePick(points.map((p) => x(p.date)), range.id);
+    const chosen = points[pick.picked];
+    const e = chosen || t.energy;
+    const amount = num(Math.abs(e.balance));
+    const when = !chosen ? 'a day on average' : chosen.day ? `on ${chosen.title}` : `a day, ${lower(chosen.title)}`;
+    const said = e.balance ? `calories ${balanceWord(e.balance)} ${when}` : `calories between eaten and burned ${when}`;
+    const average = t.loggedDays < t.days ? `Average of ${plural(t.loggedDays, 'logged day')}` : 'Average a day';
+
+    return (
+        <>
+            <div aria-live="polite"><Figure value={amount}>{said}</Figure></div>
+            {points.length > 1 ? (
+                <>
+                    <div className="c-readout">
+                        {chosen ? (
+                            <>
+                                <button type="button" className="c-link" onClick={pick.clear}>Show average</button>
+                                {chosen.day && <button type="button" className="c-link is-end" onClick={() => onOpenDay(chosen.day)}>Open this day</button>}
+                            </>
+                        ) : <span>{range.hint}</span>}
+                    </div>
+                    <EnergyChart
+                        points={points}
+                        ticks={ticks}
+                        pick={pick}
+                        bmr={e.bmr}
+                        label="Calories eaten and burned"
+                        valueText={chosen ? `${chosen.title}, ${num(e.eaten)} eaten, ${num(e.burned)} burned, ${amount} ${balanceWord(e.balance)}` : `${amount} ${said}`}
+                    />
+                    <div className="c-key" aria-hidden="true">
+                        <span><i className="is-line is-eaten" />Eaten</span>
+                        <span><i className="is-line" />Burned</span>
+                        <span><i className="is-surplus" />Surplus</span>
+                        <span><i className="is-deficit" />Deficit</span>
+                    </div>
+                </>
+            ) : <p className="c-note" style={{ marginTop: 14 }}>Log food on one more day to see your lines.</p>}
+            <ul className="c-list c-trend-rows" aria-label="How it adds up">
+                <Row title="Eaten" sub={chosen ? chosen.title : average} value={num(e.eaten)} tone="is-eaten" />
+                <Row title="BMR" sub="Burned at rest" value={num(e.bmr)} tone="is-burned" onOpen={() => onTopic('bmr')} />
+                <Row title="Daily movement" sub="Burned walking around, estimated" value={num(e.movement)} tone="is-burned" />
+                <Row title="Exercise" sub="Burned in workouts" value={num(e.exercise)} tone="is-burned" onOpen={() => onTopic('exercise')} />
+                <Row
+                    title={e.balance > 0 ? 'Surplus' : e.balance < 0 ? 'Deficit' : 'Difference'}
+                    sub={e.balance > 0 ? 'You ate more than you burned' : e.balance < 0 ? 'You burned more than you ate' : 'You ate what you burned'}
+                    value={amount}
+                    tone="is-sum"
+                />
+            </ul>
+        </>
+    );
+};
+
+const Bmr = ({ body, settings }) => (
+    <>
+        <Figure
+            value={num(body.bmr)}
+            note={settings.bmr_override
+                ? 'BMR is what your body burns at rest. This is the number you set in Your plan.'
+                : body.scan ? `BMR is what your body burns at rest. This comes from your InBody scan on ${format(parseISO(body.scan.scan_date), 'd MMM yyyy')}.`
+                : 'BMR is what your body burns at rest. It follows your weight, so it moves a little from week to week.'}
+        >
+            calories a day, even if you stayed in bed
+        </Figure>
+        {!settings.bmr_override && !body.scan && (
+            <ul className="c-list c-trend-rows is-plain" aria-label="Worked out from">
+                <Row title="Weight" value={`${one(body.kg)} kg`} />
+                <Row title="Height" value={`${one(settings.height_cm)} cm`} />
+                <Row title="Age" value={settings.age} />
+                <Row title="Sex" value={settings.gender === 'female' ? 'Female' : 'Male'} />
+            </ul>
+        )}
+    </>
+);
+
+// ── Food ────────────────────────────────────────────────────
+
+const Food = ({ t, onTopic }) => {
+    const protein = t.nutrients.find((x) => x.id === 'protein');
+    const [meal, food] = [t.meals[0], t.foods[0]];
+    return (
+        <ul className="c-list c-trend-rows">
+            <Row title="Meals" sub={t.meals.length > 1 ? `${meal.label} is your biggest` : meal.label} value={num(meal.average)} unit="a day" spark={meal.points} onOpen={() => onTopic('meals')} />
+            <Row title="Foods" sub={`Most from ${food.name}`} value={percent(food.share)} unit="of calories" onOpen={() => onTopic('foods')} />
+            <Row title="Nutrients" sub="Protein, carbs and fat" value={grams(protein.average)} unit="of protein" spark={protein.points} onOpen={() => onTopic('nutrients')} />
+        </ul>
+    );
+};
+
+const Meals = ({ t, range, chosen, onChoose }) => {
+    const m = t.meals.find((x) => x.id === chosen) || t.meals[0];
+    const gap = Math.abs(m.weekendGap) >= 50 ? ` On weekends it's about ${num(Math.round(Math.abs(m.weekendGap) / 10) * 10)} ${m.weekendGap > 0 ? 'more' : 'less'}.` : '';
+    return (
+        <>
+            {t.meals.length > 1 && <Chips items={t.meals} value={m.id} onPick={onChoose} label="Meal" />}
+            <Figure value={num(m.average)} note={`${percent(m.share)} of what you eat.${gap}`}>calories {AT_MEAL[m.id]}</Figure>
+            <LineChart points={m.points} ticks={t.ticks} label={`Calories, ${m.label.toLowerCase()}`} format={(v) => `${num(v)} calories`} axis={num} summary={range.hint} />
+        </>
+    );
+};
+
+const Foods = ({ t }) => (
+    <>
+        <Figure value={percent(t.foods[0].share)}>of your calories came from {t.foods[0].name}</Figure>
+        <ul className="c-list c-trend-rows is-plain" aria-label="Foods with the most calories">
+            {t.foods.map((f) => <Row key={f.key} title={f.name} sub={plural(f.times, 'time')} value={percent(f.share)} />)}
+        </ul>
+    </>
+);
+
+const Nutrients = ({ t, range, chosen, onChoose, proteinGoal }) => {
+    const x = t.nutrients.find((k) => k.id === chosen) || t.nutrients[0];
+    const goal = x.id === 'protein' && proteinGoal;
+    return (
+        <>
+            <Chips items={NUTRIENTS} value={x.id} onPick={onChoose} label="Nutrient" />
+            <Figure value={grams(x.average)} note={goal && reachedWords(`${goal} g`, x.reached(goal), t.loggedDays)}>
+                of {x.label.toLowerCase()} a day on average
+            </Figure>
+            <LineChart points={x.points} ticks={t.ticks} label={x.label} format={grams} axis={grams} summary={range.hint} />
+        </>
+    );
+};
+
+// ── Body ────────────────────────────────────────────────────
+
+const Body = ({ t, waterGoal, onTopic }) => (
+    <ul className="c-list c-trend-rows">
+        {t.weight
+            ? <Row title="Weight" sub={t.weight.points.length > 1 ? weightWords(t.weight) : 'Weighed once'} value={`${one(t.weight.latest)} kg`} unit="now" spark={t.weight.points} onOpen={() => onTopic('weight')} />
+            : <Row title="Weight" sub="No weigh-ins in this time" />}
+        {t.water.days
+            ? <Row title="Water" sub={`Goal is ${litres(waterGoal)}`} value={`${one(t.water.average / 1000)} L`} unit="a day" spark={t.water.points} onOpen={() => onTopic('water')} />
+            : <Row title="Water" sub="None logged in this time" />}
+        {t.exercise.trained
+            ? <Row title="Exercise" sub={`Trained on ${plural(t.exercise.trained, 'day')}`} value={num(t.exercise.average)} unit="a day" spark={t.exercise.points} onOpen={() => onTopic('exercise')} />
+            : <Row title="Exercise" sub="None logged in this time" />}
+    </ul>
+);
+
+const Weight = ({ w }) => (!w ? <div className="c-empty"><p>No weigh-ins in this time.</p></div> : (
+    <>
+        <Figure value={`${one(w.latest)} kg`}>{w.points.length > 1 ? `${weightWords(w)} since ${dayMonth(w.since)}` : "Weigh in again to see how it's changing"}</Figure>
+        {w.points.length > 1 && (
+            <LineChart
+                points={w.points.map((p, i) => ({ ...p, tick: dayMonth(i ? p.date : p.since) }))}
+                label="Weight"
+                format={(v) => `${v.toFixed(1)} kg`}
+                summary="Slide along to see a weigh-in"
+            />
+        )}
+    </>
+));
+
+const Water = ({ t, range, goal }) => (!t.water.days ? <div className="c-empty"><p>No water logged in this time.</p></div> : (
+    <>
+        <Figure value={`${one(t.water.average / 1000)} L`} note={reachedWords(litres(goal), t.water.reached(goal), t.water.days, t.water.days < t.days ? ' with water logged' : '')}>
+            of water a day on average
+        </Figure>
+        <LineChart points={t.water.points} ticks={t.ticks} label="Water" format={(v) => `${one(v)} L`} axis={(v) => `${v.toFixed(1)} L`} summary={range.hint} />
+    </>
+));
+
+const Exercise = ({ t, range }) => (
+    <>
+        <Figure
+            value={num(t.exercise.average)}
+            note={t.exercise.trained
+                ? `You trained on ${t.exercise.trained} of ${plural(t.days, 'day')}${t.exercise.minutes ? `, ${num(t.exercise.minutes)} minutes in all` : ''}.`
+                : `No exercise logged in ${range.name}.`}
+        >
+            calories burned a day on average
+        </Figure>
+        {t.exercise.trained > 0 && (
+            <LineChart points={t.exercise.points} ticks={t.ticks} label="Calories burned in workouts" format={(v) => `${num(v)} calories`} axis={num} summary={range.hint} />
+        )}
+    </>
+);
+
+// ── The page ────────────────────────────────────────────────
 
 /**
- * The analytics page. Each section says the answer in words first, then shows
- * the chart it came from.
+ * Trends: three tabs, and one page per topic. `view` is { tab, range, meal,
+ * nutrient }, kept by the parent so it survives opening a day and coming back.
  */
-const Trends = ({ cal, onBack, onOpenDay }) => {
-    const [rangeId, setRangeId] = useState('week');
-    const [nutrient, setNutrient] = useState('protein');
-    const range = RANGES.find((r) => r.id === rangeId);
-    const { logs, waterLogs, weightLogs, expectedBmr, bmrSettings, dailySummary } = cal;
-    const goal = Number(bmrSettings.calorie_goal) || null;
-    const waterGoal = dailySummary.waterGoalMl;
+const Trends = ({ cal, now, ranges, logged, view, onView, topic, onTopic, onBack, onOpenDay }) => {
+    const { logs, waterLogs, weightLogs, bodyOn, bmrSettings, planToday } = cal;
+    const range = ranges.find((r) => r.id === view.range) || ranges[0];
+    const today = format(now, 'yyyy-MM-dd');
+    const waterGoal = planToday?.water || Number(bmrSettings.water_goal_ml) || 3000;
 
     const t = useMemo(
-        () => buildTrends({ logs, waterLogs, weightLogs, restingBurn: expectedBmr, goal, waterGoal, range }),
-        [logs, waterLogs, weightLogs, expectedBmr, goal, waterGoal, range],
+        () => range && buildTrends({ logs, waterLogs, weightLogs, bodyOn, range, today: parseISO(today) }),
+        [logs, waterLogs, weightLogs, bodyOn, range, today],
     );
-    const per = listOf(range);
-    const gap = t.limit - t.eaten;
-    const openDay = (bar) => bar.date && <button type="button" className="c-link" onClick={() => onOpenDay(bar.date)}>Open day</button>;
+    const next = RANGES[ranges.length];
 
-    const lead = [];
-    if (t.loggedDays) {
-        lead.push(Math.abs(gap) < 25 ? 'Right at your limit.' : `${num(Math.abs(gap))} ${gap > 0 ? 'under' : 'over'} your limit.`);
-        if (t.loggedDays > 1) lead.push(`You stayed within it on ${t.daysUnder} of ${t.loggedDays} days.`);
-        if (t.change !== null && Math.abs(t.change) >= 25) lead.push(`You ate ${num(Math.abs(t.change))} ${t.change < 0 ? 'less' : 'more'} a day than ${range.before}.`);
-    }
-
-    const nutrientInfo = t.nutrients.find((n) => n.id === nutrient);
-    const maxMeal = Math.max(1, ...t.meals.map((m) => m.average));
-    const maxFood = Math.max(1, ...t.foods.map((f) => f.calories));
-    const eatenBars = toBars(t.days, (d) => d.eaten);
-    const anyOver = eatenBars.some((b) => b.value > b.limit);
+    const body = () => {
+        if (topic === 'bmr') return <Bmr body={bodyOn(today)} settings={bmrSettings} />;
+        if (topic === 'weight') return <Weight w={t.weight} />;
+        if (topic === 'water') return <Water t={t} range={range} goal={waterGoal} />;
+        if (topic === 'exercise') return <Exercise t={t} range={range} />;
+        if (!topic && view.tab === 'body') return <Body t={t} waterGoal={waterGoal} onTopic={onTopic} />;
+        if (!t.loggedDays) return <Empty range={range} onBack={onBack} />;
+        if (topic === 'meals') return <Meals t={t} range={range} chosen={view.meal} onChoose={(meal) => onView({ meal })} />;
+        if (topic === 'foods') return <Foods t={t} />;
+        if (topic === 'nutrients') return <Nutrients t={t} range={range} chosen={view.nutrient} onChoose={(nutrient) => onView({ nutrient })} proteinGoal={planToday?.protein} />;
+        if (view.tab === 'food') return <Food t={t} onTopic={onTopic} />;
+        return <Energy t={t} range={range} onTopic={onTopic} onOpenDay={onOpenDay} />;
+    };
 
     return (
         <div className="c-page c-trends">
             <header className="c-top">
-                <button type="button" className="c-icon" onClick={onBack} aria-label="Back to calories"><ChevronLeft size={24} /></button>
-                <h1>Trends</h1>
+                <button type="button" className="c-icon" onClick={onBack} aria-label={topic ? 'Back to trends' : 'Back to calories'}><ChevronLeft size={24} /></button>
+                <h1>{TOPICS[topic] || 'Trends'}</h1>
             </header>
-            <div className="c-seg" role="group" aria-label="Time range">
-                {RANGES.map((r) => (
-                    <button key={r.id} type="button" aria-pressed={r.id === rangeId} onClick={() => setRangeId(r.id)}>{r.label}</button>
-                ))}
-            </div>
-
-            {!t.loggedDays ? (
-                <div className="c-empty">
-                    <p>No food logged in this time. Add a meal or two and your averages, biggest meals and most eaten foods show up here.</p>
-                    <button type="button" className="c-btn" onClick={onBack}>Add a meal</button>
+            {!topic && (
+                <div className="c-tabs" role="group" aria-label="Kind of trend">
+                    {TABS.map((k) => <button key={k.id} type="button" aria-pressed={k.id === view.tab} onClick={() => onView({ tab: k.id })}>{k.label}</button>)}
                 </div>
-            ) : (
-                <>
-                    <section className="c-lead" aria-label="Calories">
-                        <b>{num(t.eaten)}</b>
-                        <span>calories a day on average</span>
-                        <p>{lead.join(' ')}</p>
-                        <BarChart
-                            bars={eatenBars}
-                            label={`Calories each ${per}`}
-                            showLimit
-                            format={(v) => `${num(v)} calories`}
-                            summary={per === 'week' ? 'Each bar is an average day that week' : 'Tap a day to see it'}
-                            pickNote={(b) => (b.value > b.limit ? `${num(b.value - b.limit)} over` : `${num(b.limit - b.value)} under`)}
-                            action={openDay}
-                        />
-                        <div className="c-key">
-                            <span><i />Within limit</span>
-                            {anyOver && <span><i className="is-over" />Over</span>}
-                            <span><i className="is-limit" />Your limit, exercise included</span>
-                        </div>
-                    </section>
-
-                    <section className="c-block" aria-label="Meals">
-                        <h2>{t.meals.length > 1 ? `${t.meals[0].label} is your biggest meal` : 'Your meals'}</h2>
-                        <p className="c-note">Average calories a day{t.weekendGap !== null && Math.abs(t.weekendGap) >= 100 ? `. On weekends you eat ${num(Math.abs(t.weekendGap))} ${t.weekendGap > 0 ? 'more' : 'less'} than on weekdays` : ''}.</p>
-                        <ul className="c-shares">
-                            {t.meals.map((m) => (
-                                <li key={m.id}>
-                                    <div className="c-share-top"><span>{m.label}</span><span>{num(m.average)} <small>{Math.round(m.share * 100)}%</small></span></div>
-                                    <div className="c-share-bar" style={{ width: `${(m.average / maxMeal) * 100}%` }} />
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-
-                    <section className="c-block" aria-label="Foods">
-                        <h2>Where your calories come from</h2>
-                        <p className="c-note">The foods that added the most.</p>
-                        <ul className="c-shares">
-                            {t.foods.map((f) => (
-                                <li key={f.key}>
-                                    <div className="c-share-top"><span>{f.name} <small>{plural(f.times, 'time')}</small></span><span>{num(f.calories)} <small>{Math.round(f.share * 100)}%</small></span></div>
-                                    <div className="c-share-bar" style={{ width: `${(f.calories / maxFood) * 100}%` }} />
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-
-                    <section className="c-block" aria-label="Nutrients">
-                        <h2>{one(nutrientInfo.average)} g of {nutrientInfo.label.toLowerCase()} a day</h2>
-                        <div className="c-chip-row" role="group" aria-label="Nutrient">
-                            {NUTRIENTS.map((n) => (
-                                <button key={n.id} type="button" className="c-chip" aria-pressed={n.id === nutrient} onClick={() => setNutrient(n.id)}>{n.label}</button>
-                            ))}
-                        </div>
-                        <BarChart
-                            key={nutrient}
-                            bars={toBars(t.days, (d) => d[nutrient])}
-                            label={`${nutrientInfo.label} each ${per}`}
-                            format={(v) => `${one(v)} g`}
-                            summary={per === 'week' ? 'Each bar is an average day that week' : 'Tap a day to see it'}
-                            action={openDay}
-                        />
-                    </section>
-                </>
             )}
-
-            {t.weight && (
-                <section className="c-block" aria-label="Weight">
-                    <h2>{t.weight.points.length < 2 || Math.abs(t.weight.change) < 0.1
-                        ? `${one(t.weight.latest)} kg`
-                        : `${one(Math.abs(t.weight.change))} kg ${t.weight.change < 0 ? 'lighter' : 'heavier'}`}
-                    </h2>
-                    {t.weight.points.length > 1 ? (
-                        <LineChart
-                            points={t.weight.points.map((d) => ({ date: d.date, value: d.weight, title: format(parseISO(d.date), 'EEE d MMM'), tick: format(parseISO(d.date), 'd MMM') }))}
-                            label="Weight"
-                            format={(v) => `${v.toFixed(1)} kg`}
-                            summary={`${one(t.weight.latest)} kg now, ${one(t.weight.points[0].weight)} kg on ${format(parseISO(t.weight.points[0].date), 'd MMM')}`}
-                        />
-                    ) : <p className="c-note">Weigh in again to see how it's changing.</p>}
-                </section>
-            )}
-
-            {t.water.any && (
-                <section className="c-block" aria-label="Water">
-                    <h2>{t.water.average ? `${litres(t.water.average)} of water a day` : 'Water'}</h2>
-                    <p className="c-note" style={{ marginBottom: 0 }}>{`You reached ${litres(waterGoal)} on ${t.water.daysMet} of ${t.water.days} days.`}</p>
-                    <BarChart
-                        bars={toBars(t.days, (d) => d.water)}
-                        label={`Water each ${per}`}
-                        goal={waterGoal}
-                        format={litres}
-                        summary={per === 'week' ? 'Each bar is an average day that week' : 'Tap a day to see it'}
-                    />
-                    <div className="c-key"><span><i className="is-limit" />Your goal</span></div>
-                </section>
-            )}
-
-            {t.exercise.sessions > 0 && (
-                <section className="c-block" aria-label="Exercise">
-                    <h2>{plural(t.exercise.sessions, 'workout')}</h2>
-                    <p className="c-note" style={{ marginBottom: 0 }}>{t.exercise.minutes ? `${num(t.exercise.minutes)} minutes and ` : ''}{num(t.exercise.calories)} calories burned.</p>
-                    <BarChart
-                        bars={toBars(t.days, (d) => d.exercise, { sum: true })}
-                        label={`Calories burned each ${per}`}
-                        format={(v) => `${num(v)} calories`}
-                        summary={per === 'week' ? 'Each bar is a week' : 'Tap a day to see it'}
-                    />
-                </section>
-            )}
-
-            {t.days.some((d) => d.logged || d.water || d.exercise || d.weight !== null) && <details className="c-days">
-                <summary>See every day in a table</summary>
-                <div className="c-table-wrap">
-                    <table>
-                        <thead><tr><th scope="col">Day</th><th scope="col">Eaten</th><th scope="col">Limit</th><th scope="col">Protein</th><th scope="col">Water</th><th scope="col">Weight</th></tr></thead>
-                        <tbody>
-                            {[...t.days].reverse().filter((d) => d.logged || d.water || d.exercise || d.weight !== null).map((d) => (
-                                <tr key={d.date}>
-                                    <td>{d.isToday ? 'Today' : format(parseISO(d.date), 'EEE d MMM')}</td>
-                                    <td>{d.logged ? num(d.eaten) : ''}</td>
-                                    <td>{num(d.limit)}</td>
-                                    <td>{d.logged ? `${num(d.protein)} g` : ''}</td>
-                                    <td>{d.water ? litres(d.water) : ''}</td>
-                                    <td>{d.weight !== null ? `${one(d.weight)} kg` : ''}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+            {topic !== 'bmr' && (ranges.length > 1 ? (
+                <div className="c-seg" role="group" aria-label="Time range">
+                    {ranges.map((r) => <button key={r.id} type="button" aria-pressed={r.id === range.id} onClick={() => onView({ range: r.id })}>{r.label}</button>)}
                 </div>
-            </details>}
+            ) : range && (
+                <p className="c-note">The last 7 days. {next.label} opens after {next.needs} days with food logged, and you have {logged}.</p>
+            ))}
+            {range && body()}
         </div>
     );
 };

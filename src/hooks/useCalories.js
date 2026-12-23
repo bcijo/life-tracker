@@ -3,7 +3,10 @@ import { format, subDays } from 'date-fns';
 import { supabase } from '../lib/supabase';
 import { lookupFoodNutritionPer100g, estimateExerciseBurn } from '../lib/groq';
 import { INDIAN_FOOD_SEED, normalizeFoodName, parseNaturalFoodQuery, resolveFoodUnit, isLiquidFood } from '../lib/indianFoodCatalog';
+import { movementOf, planOn, targetsFor } from '../lib/plan';
 import { useProfile } from './useProfile';
+import useCaloriePlan from './useCaloriePlan';
+import useInbodyScans from './useInbodyScans';
 
 const LOGS_CACHE_KEY = 'supa_cache_calorie_logs';
 const CATALOG_CACHE_KEY = 'supa_cache_food_catalog';
@@ -103,6 +106,8 @@ export default function useCalories(selectedDateStr = null) {
     const todayStr = format(new Date(), 'yyyy-MM-dd');
     const activeDate = selectedDateStr || todayStr;
     const { profile, updateProfile } = useProfile();
+    const { plans, savePlan } = useCaloriePlan();
+    const { scans, saveScan, removeScan } = useInbodyScans();
 
     // 1. Calorie Logs State (Intake + Exercise Burn)
     const [logs, setLogs] = useState(() => {
@@ -1303,12 +1308,48 @@ export default function useCalories(selectedDateStr = null) {
         try {
             localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(updated));
         } catch {}
+        // On its own, so an older profiles table without this column loses nothing else
+        await updateProfile({ water_goal_ml: goal });
 
         return updated;
-    }, [localSettings]);
+    }, [localSettings, updateProfile]);
+
+    // The body on a given day: the latest weigh-in up to then, and the BMR that goes with it
+    const bodyOn = useCallback((date) => {
+        const kg = Number(weightLogs.find(w => w.date <= date)?.weight_kg) || Number(localSettings.weight_kg) || 70;
+        // A number typed in comes first, then the latest InBody scan, then the formula
+        const own = Number(localSettings.bmr_override) > 500;
+        const scan = own ? null : scans.find(s => s.scan_date <= date && Number(s.bmr) > 0) || null;
+        return { kg, scan, bmr: scan ? Number(scan.bmr) : calculateMifflinBmr({ ...localSettings, weight_kg: kg }) };
+    }, [weightLogs, localSettings, scans]);
+
+    /**
+     * Saves a scan: its weight joins the weight log for that day, and the BMR
+     * of the newest scan replaces one typed in earlier.
+     */
+    const saveInbodyScan = useCallback(async (scan, before = null) => {
+        const newest = !scans.some(s => s !== before && s.scan_date > scan.scan_date);
+        await saveScan(scan, before);
+        await logDailyWeight({ weight_kg: scan.weight_kg, date: scan.scan_date });
+        if (scan.bmr && newest && localSettings.bmr_override) {
+            const isToday = scan.scan_date === format(new Date(), 'yyyy-MM-dd');
+            await saveBmrSettings({ ...localSettings, ...(isToday ? { weight_kg: scan.weight_kg } : {}), bmr_override: null });
+        }
+    }, [scans, saveScan, logDailyWeight, saveBmrSettings, localSettings]);
 
     // Expected Daily BMR
-    const expectedBmr = useMemo(() => calculateMifflinBmr(localSettings), [localSettings]);
+    const expectedBmr = useMemo(() => bodyOn(activeDate).bmr, [bodyOn, activeDate]);
+
+    // The targets in force on the active day, or null before a goal was picked
+    const targets = useMemo(() => targetsFor(planOn(plans, activeDate), bodyOn(activeDate)), [plans, activeDate, bodyOn]);
+
+    const planToday = useMemo(() => targetsFor(planOn(plans, todayStr), bodyOn(todayStr)), [plans, todayStr, bodyOn]);
+
+    // Calories to eat on any day, before exercise is added
+    const goalOn = useCallback((date) => {
+        const body = bodyOn(date);
+        return targetsFor(planOn(plans, date), body)?.calories || Number(localSettings.calorie_goal) || body.bmr;
+    }, [plans, bodyOn, localSettings.calorie_goal]);
 
     // Active day's logged weight & most recent weight
     const todayWeightLog = useMemo(() => {
@@ -1349,7 +1390,8 @@ export default function useCalories(selectedDateStr = null) {
             burnLogs.reduce((sum, l) => sum + (parseFloat(l.calories) || 0), 0)
         );
 
-        const totalBurn = expectedBmr + exerciseBurn;
+        const movementBurn = movementOf(expectedBmr);
+        const totalBurn = expectedBmr + movementBurn + exerciseBurn;
         const netBalance = totalIntake - totalBurn; // Negative = Deficit, Positive = Surplus
 
         // Hydration calculation: combine water_logs and any water in calorie_logs
@@ -1367,11 +1409,12 @@ export default function useCalories(selectedDateStr = null) {
         const dayWaterLogs = Array.from(waterMap.values()).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
 
         const totalWaterMl = dayWaterLogs.reduce((sum, w) => sum + (Number(w.amount_ml) || 0), 0);
-        const waterGoalMl = Number(localSettings.water_goal_ml) || 3000;
+        const waterGoalMl = targets?.water || Number(localSettings.water_goal_ml) || 3000;
         const waterPct = Math.min(100, Math.round((totalWaterMl / waterGoalMl) * 100));
 
         return {
             date: activeDate,
+            plan: targets,
             intakeLogs,
             burnLogs,
             waterLogs: dayWaterLogs,
@@ -1385,13 +1428,14 @@ export default function useCalories(selectedDateStr = null) {
             totalFiber,
             totalSugar,
             expectedBmr,
+            movementBurn,
             exerciseBurn,
             totalBurn,
             netBalance,
             isDeficit: netBalance <= 0,
             deficitOrSurplusAmount: Math.abs(netBalance),
         };
-    }, [logs, waterLogs, activeDate, expectedBmr, localSettings.water_goal_ml]);
+    }, [logs, waterLogs, activeDate, expectedBmr, targets, localSettings.water_goal_ml]);
 
     // 7-day trend data for charts (Calories + Macros + Weight + Water)
     const weeklyTrend = useMemo(() => {
@@ -1435,7 +1479,7 @@ export default function useCalories(selectedDateStr = null) {
             const exBurn = Math.round(
                 dayLogs.filter(l => l.type === 'burn').reduce((s, l) => s + (parseFloat(l.calories) || 0), 0)
             );
-            const totalBurn = expectedBmr + exBurn;
+            const totalBurn = expectedBmr + movementOf(expectedBmr) + exBurn;
             days.push({
                 date: dStr,
                 dayLabel: format(d, 'EEE'),
@@ -1494,6 +1538,15 @@ export default function useCalories(selectedDateStr = null) {
         foodCatalog,
         bmrSettings: localSettings,
         expectedBmr,
+        targets,
+        planToday,
+        goalOn,
+        bodyOn,
+        savePlan,
+        scans,
+        saveInbodyScan,
+        removeScan,
+        userId: profile?.id || null,
         dailySummary,
         weeklyTrend,
         weightLogs,

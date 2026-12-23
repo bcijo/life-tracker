@@ -2,36 +2,50 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
 import { X } from 'lucide-react';
 import Modal from '../Modal';
-import { SheetHead, Steps, num, one, litres } from './parts';
+import { SheetHead, OpenRow, Steps, num, one, litres } from './parts';
 import { LineChart } from './Charts';
 import { COMMON_EXERCISES } from '../../lib/indianFoodCatalog';
 import { NUTRIENTS } from '../../lib/trends';
 import { baseName } from '../../lib/portion';
+import { goalLabel } from '../../lib/plan';
+import { scanLine } from '../../lib/inbody';
 
-/** How the big number adds up. */
-export const BudgetSheet = ({ isOpen, onClose, goal, isOwnGoal, exercise, eaten, onChangeGoal }) => {
+const GOAL_NOTES = {
+    cut: 'What your body burns at rest',
+    maintain: 'BMR plus daily movement',
+    bulk: 'BMR and daily movement, plus 300 to gain',
+};
+
+/** A sentence from lib/dayNotes, coloured by how it's going. */
+export const Note = ({ note, className = 'c-say' }) => note && (
+    <p className={`${className} is-${note.tone}`}>{note.lead && <b>{note.lead}</b>}{note.lead && ' '}{note.text}</p>
+);
+
+/** How the big number adds up. `calm` keeps it to plain sums while the day isn't over. */
+export const BudgetSheet = ({ isOpen, onClose, goal, targets, isOwnGoal, exercise, eaten, calm, onChangeGoal }) => {
     const left = goal + exercise - eaten;
+    const over = left < 0 && !calm;
     return (
         <Modal isOpen={isOpen} onClose={onClose} maxWidth="420px" ariaLabel="How the day adds up">
             <div className="c-sheet">
                 <SheetHead title="How it adds up" />
                 <dl className="c-lines" style={{ marginTop: 0 }}>
                     <div>
-                        <dt>Daily goal<small>{isOwnGoal ? 'The number you set' : 'What your body burns at rest'}</small></dt>
+                        <dt>{targets ? `${goalLabel(targets.goal)} goal` : 'Daily goal'}<small>{isOwnGoal ? 'The number you set' : GOAL_NOTES[targets?.goal || 'cut']}</small></dt>
                         <dd>{num(goal)}</dd>
                     </div>
                     <div><dt>Exercise<small>Earns you more to eat</small></dt><dd>+ {num(exercise)}</dd></div>
                     <div><dt>Eaten</dt><dd>− {num(eaten)}</dd></div>
-                    <div className="is-total"><dt>{left >= 0 ? 'Left' : 'Over'}</dt><dd>{num(Math.abs(left))}</dd></div>
+                    <div className="is-total"><dt>{over ? 'Over' : 'Left'}</dt><dd>{left < 0 && !over ? '− ' : ''}{num(Math.abs(left))}</dd></div>
                 </dl>
-                <div className="c-actions"><button type="button" className="c-btn is-plain" onClick={onChangeGoal}>Change daily goal</button></div>
+                <div className="c-actions"><button type="button" className="c-btn is-plain" onClick={onChangeGoal}>{targets ? 'Your plan' : 'Set a goal'}</button></div>
             </div>
         </Modal>
     );
 };
 
 /** Nutrients for the day, each with the foods it mostly came from. */
-export const NutritionSheet = ({ isOpen, onClose, entries }) => (
+export const NutritionSheet = ({ isOpen, onClose, entries, proteinGoal }) => (
     <Modal isOpen={isOpen} onClose={onClose} maxWidth="420px" ariaLabel="Nutrition">
         <div className="c-sheet">
             <SheetHead title="Nutrition" />
@@ -43,7 +57,7 @@ export const NutritionSheet = ({ isOpen, onClose, entries }) => (
                     return (
                         <div key={id}>
                             <dt>{label}{from.length > 0 && <small>Mostly from {from.join(' and ')}</small>}</dt>
-                            <dd>{one(total)} g</dd>
+                            <dd>{one(total)}{id === 'protein' && proteinGoal ? ` of ${proteinGoal}` : ''} g</dd>
                         </div>
                     );
                 })}
@@ -52,7 +66,7 @@ export const NutritionSheet = ({ isOpen, onClose, entries }) => (
     </Modal>
 );
 
-export const WaterSheet = ({ isOpen, onClose, total, goal, drinks, onAdd, onRemove, onGoal }) => {
+export const WaterSheet = ({ isOpen, onClose, total, goal, note, drinks, week, habit, onAdd, onRemove, onGoal }) => {
     const [custom, setCustom] = useState('');
     const addCustom = (e) => {
         e.preventDefault();
@@ -65,7 +79,8 @@ export const WaterSheet = ({ isOpen, onClose, total, goal, drinks, onAdd, onRemo
                 <SheetHead title="Water" />
                 <div className="c-figure"><b>{litres(total)}</b><span>of {litres(goal)}</span></div>
                 <div className="c-meter" style={{ marginTop: 14 }}><span style={{ width: `${Math.min(100, (total / goal) * 100)}%` }} /></div>
-                <div className="c-chips" style={{ marginTop: 18 }}>
+                <Note note={note} />
+                <div className="c-chips is-four" style={{ marginTop: 18 }}>
                     {[250, 500, 750, 1000].map((ml) => (
                         <button key={ml} type="button" className="c-chip" onClick={() => onAdd(ml)}>+ {ml === 1000 ? '1 L' : `${ml} ml`}</button>
                     ))}
@@ -85,23 +100,33 @@ export const WaterSheet = ({ isOpen, onClose, total, goal, drinks, onAdd, onRemo
                         ))}
                     </>
                 )}
-                <div className="c-food-line" style={{ borderBottom: 'none', marginTop: 10 }}>
-                    <span className="c-row-text">Daily goal, {litres(goal)}</span>
-                    <Steps label="daily water goal" onLess={() => onGoal(goal - 250)} onMore={() => onGoal(goal + 250)} />
-                </div>
+                {week.length > 2 && (
+                    <>
+                        <p className="c-label" style={{ marginTop: 24 }}>The week before, in litres</p>
+                        <LineChart points={week} label="Water over the week before" format={(v) => litres(v * 1000)} summary={habit || 'Slide along the line to see each day'} />
+                    </>
+                )}
+                {onGoal && (
+                    <div className="c-food-line" style={{ borderBottom: 'none', marginTop: 10 }}>
+                        <span className="c-row-text">Daily goal, {litres(goal)}</span>
+                        <Steps label="daily water goal" onLess={() => onGoal(goal - 250)} onMore={() => onGoal(goal + 250)} />
+                    </div>
+                )}
             </div>
         </Modal>
     );
 };
 
-export const ExerciseSheet = ({ isOpen, onClose, sessions, weight, onAdd, onRemove, estimate }) => {
+/** This week's workouts and the day's entries. `adding` opens it on the form. */
+export const ExerciseSheet = ({ isOpen, onClose, adding, week, thisWeek, target, note, sessions, dayName, weight, onAdd, onRemove, estimate }) => {
+    const [form, setForm] = useState(false);
     const [kind, setKind] = useState(COMMON_EXERCISES[0].name);
     const [other, setOther] = useState('');
     const [minutes, setMinutes] = useState(30);
     const [typed, setTyped] = useState(null); // calories typed over the estimate
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    useEffect(() => { if (isOpen) { setTyped(null); setError(''); } }, [isOpen]);
+    useEffect(() => { if (isOpen) { setTyped(null); setError(''); setForm(Boolean(adding)); } }, [isOpen, adding]);
 
     const preset = COMMON_EXERCISES.find((x) => x.name === kind);
     const guess = preset ? Math.round(preset.met * weight * (minutes / 60)) : '';
@@ -132,20 +157,40 @@ export const ExerciseSheet = ({ isOpen, onClose, sessions, weight, onAdd, onRemo
         }
     };
 
-    return (
-        <Modal isOpen={isOpen} onClose={onClose} maxWidth="420px" ariaLabel="Exercise">
-            <div className="c-sheet">
-                <SheetHead title="Exercise" />
-                {sessions.map((s) => (
-                    <div className="c-food-line" key={s.id}>
-                        <span className="c-row-text">
-                            <span className="c-row-title" style={{ fontSize: 16 }}>{s.name}</span>
-                            <span className="c-row-sub">{s.duration_mins ? `${s.duration_mins} min · ` : ''}{num(s.calories)} calories</span>
-                        </span>
-                        <button type="button" className="c-icon" style={{ marginRight: -12 }} onClick={() => onRemove(s)} aria-label={`Remove ${s.name}`}><X size={18} /></button>
+    const done = week.filter((d) => d.done).length;
+    const earned = sessions.reduce((t, s) => t + (Number(s.calories) || 0), 0);
+
+    if (!form) {
+        return (
+            <Modal isOpen={isOpen} onClose={onClose} maxWidth="420px" ariaLabel="Exercise">
+                <div className="c-sheet">
+                    <SheetHead title="Exercise" />
+                    <div className="c-figure"><b>{target ? `${done} of ${target}` : done}</b><span>{done === 1 && !target ? 'workout' : 'workouts'} {thisWeek ? 'this week' : 'that week'}</span></div>
+                    <div className="c-week">
+                        {week.map((d) => <span key={d.date} className={d.done ? 'is-done' : ''}><i />{d.letter}<em>{d.done ? ', trained' : ''}</em></span>)}
                     </div>
-                ))}
-                {sessions.length > 0 && <p className="c-label">Add another</p>}
+                    <Note note={note} />
+                    {sessions.length > 0 && <p className="c-label">{dayName}</p>}
+                    {sessions.map((s) => (
+                        <div className="c-food-line" key={s.id}>
+                            <span className="c-row-text">
+                                <span className="c-row-title" style={{ fontSize: 16 }}>{s.name}</span>
+                                <span className="c-row-sub">{s.duration_mins ? `${s.duration_mins} min · ` : ''}{num(s.calories)} calories</span>
+                            </span>
+                            <button type="button" className="c-icon" style={{ marginRight: -12 }} onClick={() => onRemove(s)} aria-label={`Remove ${s.name}`}><X size={18} /></button>
+                        </div>
+                    ))}
+                    {earned > 0 && <p className="c-note" style={{ marginTop: 12 }}>This added {num(earned)} to what you can eat.</p>}
+                    <div className="c-actions"><button type="button" className="c-btn" onClick={() => setForm(true)}>Add exercise</button></div>
+                </div>
+            </Modal>
+        );
+    }
+
+    return (
+        <Modal isOpen={isOpen} onClose={onClose} maxWidth="420px" ariaLabel="Add exercise">
+            <div className="c-sheet">
+                <SheetHead title="Add exercise" onBack={adding ? null : () => setForm(false)} />
                 <div className="c-chips">
                     {[...COMMON_EXERCISES.map((x) => x.name), 'Other'].map((n) => (
                         <button key={n} type="button" className="c-chip" aria-pressed={kind === n} onClick={() => { setKind(n); setTyped(null); setError(''); }}>{n}</button>
@@ -173,7 +218,7 @@ export const ExerciseSheet = ({ isOpen, onClose, sessions, weight, onAdd, onRemo
     );
 };
 
-export const WeightSheet = ({ isOpen, onClose, date, dayName, logs, current, onSave, onRemove }) => {
+export const WeightSheet = ({ isOpen, onClose, date, dayName, logs, current, note, scan, onSave, onRemove, onScan, onAdvice }) => {
     const logged = logs.find((w) => w.date === date);
     const [value, setValue] = useState('');
     const [error, setError] = useState('');
@@ -223,12 +268,22 @@ export const WeightSheet = ({ isOpen, onClose, date, dayName, logs, current, onS
                     {logged && <button type="button" className="c-btn is-danger" onClick={() => onRemove(logged)}>Remove</button>}
                     <button type="submit" className="c-btn" disabled={saving}>{logged ? 'Update' : `Save for ${dayName.toLowerCase() === 'today' ? 'today' : dayName}`}</button>
                 </div>
+                <Note note={note} />
                 {points.length > 1 && (
                     <>
-                        <p className="c-label" style={{ marginTop: 26 }}>Last 3 months</p>
+                        <p className="c-label" style={{ marginTop: 24 }}>Last 3 months</p>
                         <LineChart points={points} label="Weight over the last 3 months" format={(v) => `${v.toFixed(1)} kg`} summary="Slide along the line to see each weigh-in" />
+                        {note && <p className="c-note" style={{ marginTop: 12 }}>Weeks are compared by their average, because water and food move your weight by a kilo from day to day.</p>}
                     </>
                 )}
+                <div style={{ marginTop: 18 }}>
+                    <OpenRow
+                        title="InBody scan"
+                        note={scan ? scanLine(scan) : "See if you're gaining muscle or fat"}
+                        onClick={onScan}
+                    />
+                    {onAdvice && <OpenRow title="Get advice on your weight" onClick={onAdvice} />}
+                </div>
             </form>
         </Modal>
     );

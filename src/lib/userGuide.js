@@ -81,12 +81,20 @@ export const GUIDE_SECTIONS = [
         category: 'Health',
         icon: 'Flame',
         color: '#f97316',
-        summary: 'See how many calories you have left today, log a whole meal in a few taps, and track water, exercise and weight.',
-        keywords: ['calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'fibre', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'goal', 'limit', 'left', 'over', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'my foods', 'usual', 'yesterday', 'nutrition', 'delete', 'remove', 'edit', 'undo', 'portion', 'log', 'trends', 'analytics', 'average', 'chart'],
+        summary: 'Pick a cut, maintain or bulk, see how many calories you have left today, log a whole meal in a few taps, and track water, exercise and weight.',
+        keywords: ['inbody', 'body scan', 'muscle', 'body fat', 'advice', 'get advice', 'evening update', 'your day', 'calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'fibre', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'burned', 'chart', 'goal', 'plan', 'cut', 'cutting', 'bulk', 'bulking', 'maintain', 'lose weight', 'gain weight', 'target', 'aim', 'on track', 'short', 'workouts', 'limit', 'left', 'over', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'my foods', 'usual', 'yesterday', 'nutrition', 'delete', 'remove', 'edit', 'undo', 'portion', 'log', 'trends', 'analytics', 'average', 'chart'],
         topics: [
             {
                 title: 'The main screen',
-                content: "The big number is how many calories you have left today: your daily goal plus what you burned exercising, minus what you've eaten. If you go past it, the number shows how far over you are. Below it are protein, carbs and fat, then your meals, water, exercise and weight. Tap anything to see its details: the big number shows how it adds up, and the nutrients show which foods they came from.",
+                content: "The big number is how many calories you have left today: your daily goal plus what you burned exercising, minus what you've eaten. Below it are protein, carbs and fat, then your meals, water, exercise and weight, and 'Get advice' at the bottom. Tap anything to see its details: the big number shows how it adds up, and the nutrients show which foods they came from. Once you've picked a goal, the bar under the number is split by meal and fills up as you eat, and a line below it says what's next.",
+            },
+            {
+                title: 'Your plan: cut, maintain or bulk',
+                content: "Tap 'Set a goal' (later 'Your plan') under the big number, or the sliders button and then 'Your plan'. Pick Cut to lose about 0.3 kg a week, Maintain to stay the same, or Bulk to gain about 0.3 kg a week. The calories come from your BMR (what your body burns at rest: the number you typed in, or else your latest InBody scan, or else the Mifflin-St Jeor formula) and everyday movement, estimated at 20% of BMR: Cut is your BMR, Maintain is BMR plus movement, and Bulk is that plus 300. Exercise is always added on top. The same sheet has your weight, target weight, height, age, sex, protein goal (1.6 g per kg), water goal (from your weight) and workouts a week. You can type your own BMR, calories, protein or water; clear the number to go back to the one worked out for you. Changing your plan only affects today onwards, so earlier days keep the plan you had then.",
+            },
+            {
+                title: 'Meal targets and staying on track',
+                content: "With a goal, each meal still to come shows 'Aim for about 250' and each logged meal shows its target, with a tick when it helps your goal. Targets start at 25% breakfast, 35% lunch, 10% snack and 30% dinner. After 7 days with at least two meals logged they follow how you usually eat, and they adjust through the day to what you've already had. Pre-workout and Post-workout count towards the day but have no target. On a cut only eating too much counts as off track, on a bulk only eating too little, and on Maintain either. The page only says you're short or over from 7 pm, when the day is nearly done.",
             },
             {
                 title: 'Logging a meal',
@@ -106,19 +114,35 @@ export const GUIDE_SECTIONS = [
             },
             {
                 title: 'Water, exercise and weight',
-                content: "Water: tap '+ 250 ml' on the main screen, or tap Water for other amounts, today's drinks and your daily goal. Exercise: tap +, pick Walking, Incline walk, Running, Gym or Other, and set the minutes. Calories are estimated from your weight (a 30-minute incline walk at 70 kg is about 210) and you can type over them; for Other, 'Estimate' works them out. Weight: tap + to record a weigh-in; tapping Weight also shows your last 3 months as a line.",
+                content: "Water: tap '+ 250 ml' on the main screen, or tap Water for other amounts, today's drinks, the past week and your daily goal. Exercise: tap + to add one, pick Walking, Incline walk, Running, Gym or Other, and set the minutes. Calories are estimated from your weight (a 30-minute incline walk at 70 kg is about 210) and you can type over them; for Other, 'Estimate' works them out. Tap Exercise to see which days you trained this week; with a goal it counts towards your workouts a week. Weight: tap + to record a weigh-in and see your last 3 months. It compares this week's average with last week's, because water and food move your weight from day to day. In the evening these sheets also say whether you're on track for your goal.",
             },
             {
-                title: 'Daily goal and settings',
-                content: "Tap the sliders button at the top. 'Daily goal' offers Lose weight slowly, Keep my weight, Gain weight or your own number. Until you choose, it uses your resting burn (BMR), worked out with the Mifflin-St Jeor formula from the weight, height, age and sex in 'Body details'. Exercise is always added on top. The water goal is here too.",
+                title: 'InBody scans',
+                content: "Open 'Your plan' or tap Weight, then tap 'InBody scan'. Tap 'Add photo' to take a photo of your result sheet or pick one from your gallery. The app reads the weight, muscle, body fat, BMR, visceral fat and body water, and you check them before saving; a number that doesn't fit the others is marked. Tap the photo to read it up close. You can also type the numbers in. The photo is sent to Groq to be read and isn't kept: only the numbers are saved. Your plan then uses the scan's BMR, and the scan's weight is added to your weight log for that day. With two or more scans you see what changed in muscle and fat. Scans can be edited or removed. The Assistant knows your latest scan and the one before it.",
+            },
+            {
+                title: 'Get advice and the evening update',
+                content: "Tap 'Get advice' at the bottom of Calories. During the day it opens 'Right now': where you stand and what to have next, with no verdict on the day. From 7 pm to midnight it's 'Your day': how the day went, your calories, protein, water and exercise against your goals, and one thing to do tomorrow. That update is written when you open Calories after 7 pm, so it's ready before you tap. It's checked every hour while Calories is open, and rewritten only if you logged something new. 'Get advice on your weight' is in the Weight sheet and on your InBody scan. 'Continue chat' takes the advice to the Assistant, where you can ask more. The numbers are worked out by the app and the AI only puts them into words, so today's food, weight and scan numbers are sent to Groq for it, including for the evening update. Without a connection the app writes the advice itself. It's general guidance, not medical advice.",
+            },
+            {
+                title: 'Settings',
+                content: "The sliders button at the top has 'Your plan' (goal, body details, protein, water and InBody scans) and 'My foods'. Until you pick a goal, the big number counts down from your resting burn (BMR), or from the daily goal you set earlier.",
             },
             {
                 title: 'My foods',
                 content: "In settings (the sliders button), 'My foods' lists every food you've saved. Tap one to correct its values or serving size, or tap 'New food' to add one.",
             },
             {
-                title: 'Trends',
-                content: "Tap the chart button at the top for your Week, Month or 3 months: average calories a day and how that compares with your limit, your biggest meal, the foods most of your calories come from, nutrients, weight, water and exercise. Tap or slide along a chart to see one day, then 'Open day' to go to it. Averages only count finished days with food logged, so today isn't included. 'See every day in a table' at the bottom lists the numbers.",
+                title: 'Trends: when it opens',
+                content: "The chart button appears at the top of Calories once you've logged food on 7 days, not counting today. The days don't have to be in a row. Week opens after 7 days, Month after 14 and 3 months after 30. Trends only covers finished days, so today shows up tomorrow.",
+            },
+            {
+                title: 'Trends: Energy, Food and Body',
+                content: "Energy compares what you ate with what you burned. The orange line is what you ate, the other line is what you burned, and the space between them is filled in: orange for a surplus, the theme colour for a deficit. The dashed line is your BMR and the small line underneath is exercise. Burned is BMR plus daily movement (estimated at 20% of BMR) plus exercise. The list below adds it all up; tap BMR or Exercise to read more. Food has Meals (how much you eat at each meal), Foods (what most of your calories come from) and Nutrients (protein, carbs, fat, fibre and sugar). Body has Weight, Water and Exercise. Each opens its own page.",
+            },
+            {
+                title: 'Trends: reading the lines',
+                content: "Slide a finger along a line to see one day. On Energy every number on the page follows your finger; 'Show average' goes back, and 'Open this day' takes you to that day's meals. Month shows 3-day averages and 3 months shows weekly averages, so one odd day doesn't hide the direction. Days without food logged are left out of food averages, and the list then says how many days it counted.",
             },
             {
                 title: 'Past days',
@@ -214,11 +238,15 @@ export const GUIDE_SECTIONS = [
         topics: [
             {
                 title: 'Asking about your data',
-                content: "Ask in plain language, for example 'How much did I spend on food this month?', 'Which habits did I miss this week?' or 'What tasks are overdue?'. The Assistant reads your data to answer; it doesn't change or add anything. Tap 'sources analyzed' under an answer to see what it looked at. The microphone lets you speak your question.",
+                content: "Ask in plain language, for example 'How much did I spend on food this month?', 'Which habits did I miss this week?' 'What tasks are overdue?' or 'Am I gaining muscle?'. It knows your meals, plan, weight and latest InBody scan. The Assistant reads your data to answer; it doesn't change or add anything. Tap 'sources analyzed' under an answer to see what it looked at. The microphone lets you speak your question.",
             },
             {
                 title: 'Summarize my day',
                 content: "Tap 'Summarize my day' (a starter card, or the chip above the input), or type /day. You get one block of text covering today's calories and meals, habits, completed tasks, spending and journal entry, with a Copy button so you can paste it into another chatbot. It's built on your phone and nothing is sent to the AI.",
+            },
+            {
+                title: 'Continue chat from Calories',
+                content: "After 'Get advice' on the Calories page, 'Continue chat' opens the Assistant with that advice already in the chat, and suggests questions to ask next.",
             },
             {
                 title: 'Questions about the app',
@@ -339,28 +367,39 @@ const sectionToMarkdown = (s) => [
 /** The whole guide as Markdown. */
 export const guideToMarkdown = (sections = GUIDE_SECTIONS) => sections.map(sectionToMarkdown).join('\n\n---\n\n');
 
-/**
- * The guide sections most relevant to a question or topic, as Markdown,
- * followed by a list of every section so the reader knows what else exists.
- * Keeps what the Assistant sends to the AI small.
- */
 const STOP_WORDS = new Set(['how', 'what', 'where', 'when', 'why', 'who', 'does', 'did', 'can', 'the', 'and', 'for', 'with', 'into', 'from', 'that', 'this', 'there', 'work', 'works', 'use', 'using', 'app', 'lifetracker', 'you', 'your', 'are', 'get', 'set', 'add', 'make', 'want', 'need', 'about', 'show', 'tell']);
 
-export const guideForTopic = (topic, maxSections = 3) => {
-    const words = String(topic || '').toLowerCase().split(/[^a-z0-9/]+/).filter((w) => w.length > 2 && !STOP_WORDS.has(w));
-    const scored = GUIDE_SECTIONS.map((s) => {
-        const haystack = [s.title, s.summary, ...(s.keywords || []), ...s.topics.map((t) => `${t.title} ${t.content}`)].join(' ').toLowerCase();
-        const keywordHits = (s.keywords || []).filter((k) => String(topic || '').toLowerCase().includes(k)).length;
-        const wordHits = words.filter((w) => haystack.includes(w)).length;
-        return { s, score: keywordHits * 3 + wordHits };
-    }).filter((x) => x.score >= 2).sort((a, b) => b.score - a.score);
+const ALL_TOPICS = GUIDE_SECTIONS.flatMap((s) => s.topics.map((t) => ({ s, title: t.title.toLowerCase(), text: `${t.title} ${t.content}`.toLowerCase(), t })));
 
-    // Keep sections that score close to the best match
-    const best = scored[0]?.score || 0;
-    const picked = scored.filter((x) => x.score >= best * 0.5).slice(0, maxSections).map((x) => x.s);
+/**
+ * The guide topics that best answer a question, as Markdown, best first.
+ * The Assistant can only take in a few thousand characters, so whole topics are
+ * added while they fit (about `room` characters) rather than cutting one short.
+ */
+export const guideForTopic = (topic, room = 2500) => {
+    const asked = String(topic || '').toLowerCase();
+    const words = [...new Set(asked.split(/[^a-z0-9/]+/).filter((w) => w.length > 1 && !STOP_WORDS.has(w)).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w)))];
     const index = GUIDE_SECTIONS.map((s) => `- ${s.title}: ${s.summary}`).join('\n');
-    if (!picked.length) {
-        return `# LifeTracker User Guide (overview)\n\n${index}`;
-    }
-    return `# LifeTracker User Guide (relevant sections)\n\n${guideToMarkdown(picked)}\n\n---\n\n## All guide sections\n${index}`;
+
+    // How well each section fits, from its keywords
+    const fits = new Map(GUIDE_SECTIONS.map((s) => [s, (s.keywords || []).filter((k) => asked.includes(k)).length]));
+    const bestFit = Math.max(...fits.values());
+    // A word found in few topics says more about the question than a common one
+    const has = (text, w) => (w.length > 3 ? text.includes(w) : new RegExp(`\\b${w}`).test(text));
+    const weight = new Map(words.map((w) => [w, Math.log(1 + ALL_TOPICS.length / (1 + ALL_TOPICS.filter((x) => has(x.text, w)).length))]));
+    const ranked = ALL_TOPICS.map((x) => {
+        const hits = words.reduce((sum, w) => sum + (has(x.title, w) ? 3 : has(x.text, w) ? 1 : 0) * weight.get(w), 0);
+        return { ...x, score: hits * (bestFit ? 0.5 + fits.get(x.s) / bestFit : 1) };
+    }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
+    if (!ranked.length) return `# LifeTracker User Guide (overview)\n\n${index}`;
+
+    let used = 0;
+    const picked = ranked.filter((x) => x.score >= ranked[0].score * 0.25)
+        .map((x) => `## ${x.s.title}: ${x.t.title}\n${x.t.content}`)
+        .filter((text, i) => {
+            if (i && used + text.length > room) return false;
+            used += text.length;
+            return true;
+        });
+    return `# LifeTracker User Guide (the parts that fit the question)\n\n${picked.join('\n\n')}`;
 };
