@@ -210,7 +210,7 @@ const Weight = ({ w }) => (!w ? <div className="c-empty"><p>No weigh-ins in this
         <Figure value={`${one(w.latest)} kg`}>{w.points.length > 1 ? `${weightWords(w)} since ${dayMonth(w.since)}` : "Weigh in again to see how it's changing"}</Figure>
         {w.points.length > 1 && (
             <LineChart
-                points={w.points.map((p) => ({ ...p, tick: dayMonth(p.date) }))}
+                points={w.points.map((p, i) => ({ ...p, tick: dayMonth(i ? p.date : p.since) }))}
                 label="Weight"
                 format={(v) => `${v.toFixed(1)} kg`}
                 summary="Slide along to see a weigh-in"
