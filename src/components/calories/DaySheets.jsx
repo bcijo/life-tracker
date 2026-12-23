@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
 import { X } from 'lucide-react';
 import Modal from '../Modal';
-import { SheetHead, Steps, num, one, litres } from './parts';
+import { SheetHead, OpenRow, Steps, num, one, litres } from './parts';
 import { LineChart } from './Charts';
 import { COMMON_EXERCISES } from '../../lib/indianFoodCatalog';
 import { NUTRIENTS } from '../../lib/trends';
 import { baseName } from '../../lib/portion';
 import { goalLabel } from '../../lib/plan';
+import { scanLine } from '../../lib/inbody';
 
 const GOAL_NOTES = {
     cut: 'What your body burns at rest',
@@ -217,7 +218,7 @@ export const ExerciseSheet = ({ isOpen, onClose, adding, week, thisWeek, target,
     );
 };
 
-export const WeightSheet = ({ isOpen, onClose, date, dayName, logs, current, note, onSave, onRemove }) => {
+export const WeightSheet = ({ isOpen, onClose, date, dayName, logs, current, note, scan, onSave, onRemove, onScan, onAdvice }) => {
     const logged = logs.find((w) => w.date === date);
     const [value, setValue] = useState('');
     const [error, setError] = useState('');
@@ -275,6 +276,14 @@ export const WeightSheet = ({ isOpen, onClose, date, dayName, logs, current, not
                         {note && <p className="c-note" style={{ marginTop: 12 }}>Weeks are compared by their average, because water and food move your weight by a kilo from day to day.</p>}
                     </>
                 )}
+                <div style={{ marginTop: 18 }}>
+                    <OpenRow
+                        title="InBody scan"
+                        note={scan ? scanLine(scan) : "See if you're gaining muscle or fat"}
+                        onClick={onScan}
+                    />
+                    {onAdvice && <OpenRow title="Get advice on your weight" onClick={onAdvice} />}
+                </div>
             </form>
         </Modal>
     );

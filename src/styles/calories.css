@@ -160,7 +160,7 @@ html.theme-zen {
 .c-sheet input[type]::placeholder { color: var(--text-secondary) !important; opacity: 0.85 !important; font-weight: 400; }
 
 .c-links { display: flex; flex-wrap: wrap; column-gap: 20px; flex-shrink: 0; min-height: 44px; }
-.c-link { min-height: 44px; padding: 0; background: none; border: none; color: var(--c-link) !important; font-size: 15px !important; font-weight: 600 !important; text-align: left; cursor: pointer; }
+.c-link { min-height: 44px; min-width: 40px; padding: 0; background: none; border: none; color: var(--c-link) !important; font-size: 15px !important; font-weight: 600 !important; text-align: left; cursor: pointer; }
 .c-link:disabled { opacity: 0.6; cursor: default; }
 
 .c-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0 calc(-1 * var(--modal-pad-x)); padding: 0 var(--modal-pad-x) 12px; }
@@ -197,6 +197,38 @@ html.theme-zen {
 .c-actions { display: flex; gap: 10px; margin-top: 18px; }
 .c-actions .c-btn { flex: 1; }
 
+/* Get advice */
+.c-ask { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin-top: 16px; padding: 7px 0; background: none; border: none; border-top: 1px solid var(--surface-input-border); border-bottom: 1px solid var(--border-subtle); text-align: left; cursor: pointer; }
+.c-ask b { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--c-link); }
+.c-ask small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.35; color: var(--text-secondary); }
+.c-ask svg, .c-open-row svg { flex-shrink: 0; color: var(--text-secondary); }
+.c-ask:disabled { cursor: default; }
+.c-advice { margin: 0; font-size: 18px; line-height: 1.45; }
+.c-note + .c-advice { margin-top: 10px; }
+.c-then { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
+.c-lines + .c-then { margin-top: 0; }
+.c-then b { font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.c-then p { margin: 3px 0 0; font-size: 17px; line-height: 1.45; }
+.c-writing { color: var(--text-secondary); animation: c-reading 1s ease-in-out infinite alternate; }
+.c-lines.is-day dt { flex-shrink: 0; }
+.c-lines.is-day dd { flex-shrink: 1; text-align: right; }
+.c-lines dd small { display: block; margin-top: 1px; font-size: 14px; color: var(--text-secondary); text-align: right; }
+.c-lines dd small.is-good { color: var(--c-link); }
+.c-lines dd small.is-off { color: var(--c-warn); }
+
+/* InBody: numbers, units and changes each keep to their own column */
+.c-scan-value { flex-shrink: 0; display: grid; grid-template-columns: 58px 40px 44px; column-gap: 6px; align-items: baseline; font-size: 17px; font-variant-numeric: tabular-nums; }
+.c-scan-value b { font-weight: 600; text-align: right; }
+.c-scan-value small { font-size: 14px; color: var(--text-secondary); white-space: nowrap; }
+.c-scan-value i { grid-column: 3; font-style: normal; font-size: 15px; text-align: right; color: var(--text-secondary); }
+.c-scan-value i.is-good { color: var(--c-link); font-weight: 600; }
+.c-scan-date { flex-shrink: 0; font-size: 16px; }
+.c-scan-date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.c-photo.is-page { max-height: 200px; object-position: top; }
+.c-sheet-photo { display: block; width: 100%; padding: 0; background: none; border: none; border-radius: 16px; overflow: auto; cursor: zoom-in; overscroll-behavior: contain; }
+.c-sheet-photo.is-zoomed { max-height: 46vh; cursor: zoom-out; }
+.c-sheet-photo.is-zoomed .c-photo { width: 240%; max-width: none; max-height: none; }
+
 /* Your plan: numbers share one column, units the next */
 .c-goals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
 .c-goals button { min-height: 62px; padding: 6px 4px; border: 1px solid var(--surface-input-border); border-radius: 14px; background: none; font-weight: 600 !important; text-align: center; cursor: pointer; }
@@ -206,6 +238,8 @@ html.theme-zen {
 .c-plan-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 7px 0; box-sizing: border-box; border-top: 1px solid var(--border-subtle); }
 .c-plan-row .c-row-title { font-size: 16px; }
 .c-plan-note { display: block; margin-top: 1px; font-size: 14px; line-height: 1.35; color: var(--text-secondary); }
+.c-plan-note.is-warn { color: var(--c-warn); }
+.c-open-row { width: 100%; background: none; border-width: 1px 0 0; text-align: left; cursor: pointer; }
 .c-num { position: relative; flex-shrink: 0; display: grid; grid-template-columns: 84px 46px; column-gap: 8px; align-items: center; }
 .c-num input, .c-num select { width: 100%; height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--surface-input-border); border-radius: 12px; background: var(--surface-input); color: var(--text-primary); font: inherit; font-size: 16px; text-align: right; font-variant-numeric: tabular-nums; }
 .c-num input:focus, .c-num select:focus { outline: none; border-color: var(--c-link); }
@@ -356,5 +390,5 @@ html.theme-zen {
     .c-toast { bottom: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .c-meter > span, .c-segments > span > span, .c-toast, .c-photo.is-reading { transition: none; animation: none; }
+    .c-meter > span, .c-segments > span > span, .c-toast, .c-photo.is-reading, .c-writing { transition: none; animation: none; }
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Minus, Plus, ChevronLeft, ChevronDown } from 'lucide-react';
+import { Minus, Plus, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { MEALS } from '../../lib/meals';
 import { calculateFromPer100g } from '../../hooks/useCalories';
 import { portionText, portionGrams, bumpPortion, switchPortion, unitOf, weightUnit } from '../../lib/portion';
@@ -109,3 +109,27 @@ export const FoodRow = ({ item, on, onAdd, onChange }) => {
         </div>
     );
 };
+
+/** A line in a form-like sheet: a name on the left, its number on the right. */
+export const PlanRow = ({ title, note, error, warn = false, children }) => (
+    <div className="c-plan-row">
+        <div className="c-row-text">
+            <span className="c-row-title">{title}</span>
+            {error
+                ? <span className="c-error" role="alert" style={{ display: 'block', margin: '1px 0 0' }}>{error}</span>
+                : note && <span className={`c-plan-note ${warn ? 'is-warn' : ''}`}>{note}</span>}
+        </div>
+        {children}
+    </div>
+);
+
+/** A line that opens something else. */
+export const OpenRow = ({ title, note, onClick }) => (
+    <button type="button" className="c-plan-row c-open-row" onClick={onClick}>
+        <span className="c-row-text">
+            <span className="c-row-title">{title}</span>
+            {note && <span className="c-plan-note">{note}</span>}
+        </span>
+        <ChevronRight size={18} aria-hidden="true" />
+    </button>
+);

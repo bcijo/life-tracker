@@ -8,6 +8,8 @@ import useBudgets from './useBudgets';
 import useShopping from './useShopping';
 import useJournal from './useJournal';
 import useCalories from './useCalories';
+import { weightTrend } from '../lib/dayNotes';
+import { scanChange } from '../lib/inbody';
 import { format, startOfMonth, parseISO } from 'date-fns';
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -24,7 +26,7 @@ function useLifeContext() {
     const { budgets = [] } = useBudgets();
     const { items: shoppingItems = [] } = useShopping();
     const { weekEntries: journalEntries = [] } = useJournal();
-    const { dailySummary: caloriesToday, weeklyTrend: caloriesWeekly } = useCalories();
+    const { dailySummary: caloriesToday, weeklyTrend: caloriesWeekly, weightLogs = [], currentWeight, scans = [], bodyOn, bmrSettings } = useCalories();
 
     const contextData = useMemo(() => {
         const today = new Date();
@@ -112,6 +114,34 @@ function useLifeContext() {
         const pendingTasks = todos.filter(t => !t.completed);
         const overdueTasks = pendingTasks.filter(t => t.deadline && t.deadline < todayStr);
 
+        // --- Body ---
+        const [scan, scanBefore] = scans;
+        const scanNumbers = (s) => s && {
+            date: s.scan_date,
+            weightKg: Number(s.weight_kg) || null,
+            skeletalMuscleKg: Number(s.skeletal_muscle_kg) || null,
+            bodyFatPercent: Number(s.body_fat_pct) || null,
+            bodyFatKg: Number(s.body_fat_kg) || null,
+            bmrKcal: Number(s.bmr) || null,
+            visceralFatLevel: Number(s.visceral_fat_level) || null,
+            bodyWaterL: Number(s.body_water_l) || null,
+        };
+        const change = scan && scanChange(scan, scanBefore);
+        const body = {
+            weightKg: currentWeight,
+            // This week's average against last week's; null without enough weigh-ins
+            weightChangeThisWeekKg: weightTrend(weightLogs, todayStr),
+            heightCm: Number(bmrSettings?.height_cm) || null,
+            age: Number(bmrSettings?.age) || null,
+            sex: bmrSettings?.gender || null,
+            bmrFrom: bmrSettings?.bmr_override ? 'typed in by the user' : bodyOn(todayStr).scan ? 'latest InBody scan' : 'weight, height and age',
+            latestInbodyScan: scanNumbers(scan) || 'No InBody scan added yet',
+            previousInbodyScan: scanNumbers(scanBefore) || null,
+            changeSincePreviousScan: change ? {
+                weightKg: change.weight_kg, skeletalMuscleKg: change.skeletal_muscle_kg, bodyFatKg: change.body_fat_kg, bodyFatPercent: change.body_fat_pct,
+            } : null,
+        };
+
         return {
             summary: {
                 currentDate: format(today, 'yyyy-MM-dd'),
@@ -147,6 +177,7 @@ function useLifeContext() {
                     // Cut, maintain or bulk, with the day's targets (calories are before exercise)
                     plan: caloriesToday?.plan || 'No goal picked yet',
                 },
+                body,
             },
             _raw: {
                 transactions,
@@ -161,12 +192,13 @@ function useLifeContext() {
                 shoppingItems,
                 journalEntries,
                 caloriesSummary: {
+                    body,
                     today: caloriesToday,
                     last7Days: caloriesWeekly,
                 },
             }
         };
-    }, [transactions, habits, todos, recurringExpenses, expenseCards, budgets, shoppingItems, journalEntries, caloriesToday, caloriesWeekly]);
+    }, [transactions, habits, todos, recurringExpenses, expenseCards, budgets, shoppingItems, journalEntries, caloriesToday, caloriesWeekly, weightLogs, currentWeight, scans, bodyOn, bmrSettings]);
 
     return contextData;
 }

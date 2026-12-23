@@ -1,20 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { format } from 'date-fns';
-import { SheetHead, num, one } from './parts';
+import { format, parseISO } from 'date-fns';
+import { SheetHead, OpenRow, PlanRow as Row, num, one } from './parts';
 import { GOALS, goalCalories, weeklyPace, weeksToTarget } from '../../lib/plan';
 
 const DEFAULT_WATER = 3000;
-
-const Row = ({ title, note, error, children }) => (
-    <div className="c-plan-row">
-        <div className="c-row-text">
-            <span className="c-row-title">{title}</span>
-            {error ? <span className="c-error" role="alert" style={{ display: 'block', margin: '1px 0 0' }}>{error}</span> : note && <span className="c-plan-note">{note}</span>}
-        </div>
-        {children}
-    </div>
-);
 
 /**
  * A number and its unit, each in its own column so the rows line up. Saved
@@ -80,10 +70,10 @@ const NumRow = ({ title, note, unit, value, show = one, min, max, clearable = fa
 };
 
 /** Goal, body details and daily targets in one place. */
-const PlanView = ({ cal, onBack, onDone }) => {
-    const { bmrSettings, bodyOn, planToday: plan, savePlan, saveBmrSettings, logDailyWeight, saveWaterGoal } = cal;
+const PlanView = ({ cal, onBack, onDone, onScan }) => {
+    const { bmrSettings, bodyOn, planToday: plan, savePlan, saveBmrSettings, logDailyWeight, saveWaterGoal, scans } = cal;
     const today = format(new Date(), 'yyyy-MM-dd');
-    const { kg, bmr } = bodyOn(today);
+    const { kg, bmr, scan } = bodyOn(today);
     const water = plan?.water || bmrSettings.water_goal_ml || DEFAULT_WATER;
     const height = Number(bmrSettings.height_cm);
     const lightest = 18.5 * (height / 100) ** 2; // the low end of a healthy weight for this height
@@ -139,7 +129,7 @@ const PlanView = ({ cal, onBack, onDone }) => {
                     <ChevronDown size={16} aria-hidden="true" />
                 </label>
             </Row>
-            <NumRow title="BMR" note={bmrSettings.bmr_override ? 'Set by you' : 'From your details'} unit="a day" show={num} value={bmr} min={600} max={5000} clearable onSave={(v) => saveBody({ bmr_override: v && Math.round(v) })} />
+            <NumRow title="BMR" note={bmrSettings.bmr_override ? 'Set by you' : scan ? 'From your InBody scan' : 'From your details'} unit="a day" show={num} value={bmr} min={600} max={5000} clearable onSave={(v) => saveBody({ bmr_override: v && Math.round(v) })} />
             {plan && (
                 <>
                     <NumRow title="Calories" note={plan.ownCalories ? 'Set by you' : 'From your BMR and goal'} unit="a day" show={num} value={plan.calories} min={800} max={8000} clearable onSave={(v) => savePlan({ calories: v && Math.round(v) })} />
@@ -158,6 +148,12 @@ const PlanView = ({ cal, onBack, onDone }) => {
                 onSave={(v) => { const ml = v && Math.round(v * 1000); return plan ? savePlan({ water_ml: ml }) : saveWaterGoal(ml); }}
             />
             {plan && <NumRow title="Workouts" unit="a week" value={plan.workouts} min={1} max={14} onSave={(v) => savePlan({ workouts_per_week: Math.round(v) })} />}
+
+            <OpenRow
+                title="InBody scan"
+                note={scans.length ? `Last one ${format(parseISO(scans[0].scan_date), 'd MMM yyyy')}` : 'Optional. Makes your plan more accurate'}
+                onClick={onScan}
+            />
 
             <p className="c-note" style={{ marginTop: 12 }}>
                 {plan ? 'Clear a number you set to go back to the one worked out for you. ' : ''}These are estimates. Ask a doctor first if you have a health condition.

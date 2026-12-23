@@ -6,6 +6,7 @@ import { INDIAN_FOOD_SEED, normalizeFoodName, parseNaturalFoodQuery, resolveFood
 import { movementOf, planOn, targetsFor } from '../lib/plan';
 import { useProfile } from './useProfile';
 import useCaloriePlan from './useCaloriePlan';
+import useInbodyScans from './useInbodyScans';
 
 const LOGS_CACHE_KEY = 'supa_cache_calorie_logs';
 const CATALOG_CACHE_KEY = 'supa_cache_food_catalog';
@@ -106,6 +107,7 @@ export default function useCalories(selectedDateStr = null) {
     const activeDate = selectedDateStr || todayStr;
     const { profile, updateProfile } = useProfile();
     const { plans, savePlan } = useCaloriePlan();
+    const { scans, saveScan, removeScan } = useInbodyScans();
 
     // 1. Calorie Logs State (Intake + Exercise Burn)
     const [logs, setLogs] = useState(() => {
@@ -1315,8 +1317,25 @@ export default function useCalories(selectedDateStr = null) {
     // The body on a given day: the latest weigh-in up to then, and the BMR that goes with it
     const bodyOn = useCallback((date) => {
         const kg = Number(weightLogs.find(w => w.date <= date)?.weight_kg) || Number(localSettings.weight_kg) || 70;
-        return { kg, bmr: calculateMifflinBmr({ ...localSettings, weight_kg: kg }) };
-    }, [weightLogs, localSettings]);
+        // A number typed in comes first, then the latest InBody scan, then the formula
+        const own = Number(localSettings.bmr_override) > 500;
+        const scan = own ? null : scans.find(s => s.scan_date <= date && Number(s.bmr) > 0) || null;
+        return { kg, scan, bmr: scan ? Number(scan.bmr) : calculateMifflinBmr({ ...localSettings, weight_kg: kg }) };
+    }, [weightLogs, localSettings, scans]);
+
+    /**
+     * Saves a scan: its weight joins the weight log for that day, and the BMR
+     * of the newest scan replaces one typed in earlier.
+     */
+    const saveInbodyScan = useCallback(async (scan, before = null) => {
+        const newest = !scans.some(s => s !== before && s.scan_date > scan.scan_date);
+        await saveScan(scan, before);
+        await logDailyWeight({ weight_kg: scan.weight_kg, date: scan.scan_date });
+        if (scan.bmr && newest && localSettings.bmr_override) {
+            const isToday = scan.scan_date === format(new Date(), 'yyyy-MM-dd');
+            await saveBmrSettings({ ...localSettings, ...(isToday ? { weight_kg: scan.weight_kg } : {}), bmr_override: null });
+        }
+    }, [scans, saveScan, logDailyWeight, saveBmrSettings, localSettings]);
 
     // Expected Daily BMR
     const expectedBmr = useMemo(() => bodyOn(activeDate).bmr, [bodyOn, activeDate]);
@@ -1524,6 +1543,10 @@ export default function useCalories(selectedDateStr = null) {
         goalOn,
         bodyOn,
         savePlan,
+        scans,
+        saveInbodyScan,
+        removeScan,
+        userId: profile?.id || null,
         dailySummary,
         weeklyTrend,
         weightLogs,

@@ -5,9 +5,12 @@ import { format, subDays, addDays, parseISO, startOfWeek, differenceInCalendarDa
 import { ChevronLeft, ChevronRight, ChevronDown, ChartSpline, SlidersHorizontal, Plus, Check } from 'lucide-react';
 import useCalories from '../hooks/useCalories';
 import useNow from '../hooks/useNow';
+import useAdvice from '../hooks/useAdvice';
 import AddFoodSheet from '../components/calories/AddFoodSheet';
 import MealSheet from '../components/calories/MealSheet';
 import SettingsSheet from '../components/calories/SettingsSheet';
+import InbodySheet from '../components/calories/InbodySheet';
+import AdviceSheet from '../components/calories/AdviceSheet';
 import Trends from '../components/calories/Trends';
 import { Note, BudgetSheet, NutritionSheet, WaterSheet, ExerciseSheet, WeightSheet } from '../components/calories/DaySheets';
 import { num, one, litres } from '../components/calories/parts';
@@ -17,6 +20,7 @@ import { daysLogged, rangesFor } from '../lib/trends';
 import { mealLine, baseName, portionGrams } from '../lib/portion';
 import { goalLabel, mealShares, dayProgress } from '../lib/plan';
 import { isEvening, statusNote, waterNote, waterHabit, exerciseNote, weightTrend, weightWords, weightNote } from '../lib/dayNotes';
+import { CHAT_ASKS, adviceFacts, chatMessage, clock, snapshotOf } from '../lib/advice';
 import '../styles/calories.css';
 
 const iso = (d) => format(d, 'yyyy-MM-dd');
@@ -28,7 +32,7 @@ const Calories = () => {
     const now = useNow();
     const today = iso(now);
     const [date, setDate] = useState(today);
-    const [sheet, setSheet] = useState(null); // { name, meal?, at?, adding? }
+    const [sheet, setSheet] = useState(null); // { name, meal?, at?, adding?, kind?, back? }
     const [plate, setPlate] = useState([]);
     const [addMeal, setAddMeal] = useState(defaultMealForNow);
     const [toast, setToast] = useState(null);
@@ -57,10 +61,10 @@ const Calories = () => {
         p.commit?.();
         setToast(null);
     }, []);
-    const offerUndo = (message, { commit, undo }) => {
+    const offerUndo = (message, { commit, undo } = {}) => {
         settle();
         pending.current = { commit, undo, timer: setTimeout(settle, UNDO_MS) };
-        setToast(message);
+        setToast({ message, canUndo: Boolean(undo) });
     };
     const undo = () => {
         const p = pending.current;
@@ -88,6 +92,11 @@ const Calories = () => {
         close();
         await cal.deleteDailyWeight(entry.date);
         offerUndo('Weight removed', { undo: () => cal.logDailyWeight({ weight_kg: entry.weight_kg, date: entry.date }) });
+    };
+
+    const removeScan = async (scan) => {
+        if (await cal.removeScan(scan)) offerUndo('Scan removed', { undo: () => cal.saveInbodyScan(scan) });
+        else offerUndo("The scan couldn't be removed. Check your connection.");
     };
 
     const logPlate = async () => {
@@ -124,9 +133,11 @@ const Calories = () => {
         .map((m) => ({ ...m, calories: m.entries.reduce((t, e) => t + (Number(e.calories) || 0), 0) }));
 
     const shares = useMemo(() => mealShares(logs, date), [logs, date]);
-    const progress = targets && dayProgress({
-        goal: targets.goal, limit, shares, slot, eaten: Object.fromEntries(groups.map((g) => [g.id, g.calories])),
+    // Without a goal the split over the meals is only used for advice
+    const split = dayProgress({
+        goal: targets?.goal || 'maintain', limit, shares, slot, eaten: Object.fromEntries(groups.map((g) => [g.id, g.calories])),
     });
+    const progress = targets && split;
     const status = progress && statusNote({ goal: targets.goal, limit, progress, when });
     const nextMeal = progress ? progress.next?.id : slot;
 
@@ -156,6 +167,24 @@ const Calories = () => {
         : `Last weighed ${describeDay(latest.date).isYesterday ? 'yesterday' : format(parseISO(latest.date), 'd MMM')}`;
     const minutes = day.burnLogs.reduce((t, l) => t + (Number(l.duration_mins) || 0), 0);
 
+    // ── Advice
+    const getFacts = () => adviceFacts({
+        now, date, day, targets, limit, progress: split, week, trained, when,
+        kg: currentWeight, bmr: cal.bodyOn(date).bmr, change: trend,
+        logs, waterLogs, weightLogs, bodyOn: cal.bodyOn, scans: cal.scans,
+    });
+    const advice = useAdvice({
+        ready: label.isToday && !cal.loadingLogs,
+        evening: when === 'evening',
+        now,
+        today,
+        userId: cal.userId,
+        snapshot: snapshotOf({ date, day, limit, goal: targets?.goal || null, slot, kg: currentWeight }),
+        getFacts,
+    });
+    const openAdvice = (kind, back = null) => { advice.ask(kind); setSheet({ name: 'advice', kind, back }); };
+    const goBack = sheet?.back ? () => setSheet(sheet.back) : null;
+
     if (isTrends) {
         return (
             <Trends
@@ -174,6 +203,9 @@ const Calories = () => {
     }
 
     const mealSheet = groups.find((g) => g.id === sheet?.meal);
+    const kind = sheet?.name === 'advice' ? sheet.kind : null;
+    const facts = kind && getFacts();
+    const words = !kind || advice.writing[kind] ? null : (kind === 'day' ? advice.update : advice.answers[kind])?.words || null;
 
     return (
         <div className="c-page">
@@ -292,6 +324,18 @@ const Calories = () => {
                 </li>
             </ul>
 
+            {label.isToday && (
+                <button type="button" className="c-ask" onClick={() => openAdvice(when === 'evening' ? 'day' : 'now')} disabled={cal.loadingLogs}>
+                    <span className="c-row-text">
+                        <b>Get advice</b>
+                        {when === 'evening' && (advice.update
+                            ? <small>Today's update is ready, {clock(advice.update.at)}</small>
+                            : advice.writing.day && <small>Writing today's update</small>)}
+                    </span>
+                    <ChevronRight size={18} aria-hidden="true" />
+                </button>
+            )}
+
             <AddFoodSheet
                 isOpen={sheet?.name === 'add'}
                 onClose={close}
@@ -373,16 +417,45 @@ const Calories = () => {
                 logs={weightLogs}
                 current={currentWeight}
                 note={weightNote({ goal: targets?.goal, change: trend, kg: currentWeight, when })}
+                scan={cal.scans[0]}
+                onScan={() => setSheet({ name: 'inbody', back: { name: 'weight' } })}
+                onAdvice={label.isToday ? () => openAdvice('weight', { name: 'weight' }) : null}
                 onSave={(kg) => cal.logDailyWeight({ weight_kg: kg, date })}
                 onRemove={removeWeight}
             />
-            <SettingsSheet isOpen={sheet?.name === 'settings'} onClose={close} startAt={sheet?.at} cal={cal} />
+            <SettingsSheet
+                isOpen={sheet?.name === 'settings'}
+                onClose={close}
+                startAt={sheet?.at}
+                cal={cal}
+                onScan={() => setSheet({ name: 'inbody', back: { name: 'settings', at: 'plan' } })}
+            />
+            <InbodySheet
+                isOpen={sheet?.name === 'inbody'}
+                onClose={close}
+                onBack={goBack}
+                cal={cal}
+                onAdvice={label.isToday ? () => openAdvice('weight', sheet) : null}
+                onRemoved={removeScan}
+            />
+            {kind && (
+                <AdviceSheet
+                    isOpen
+                    onClose={close}
+                    onBack={goBack}
+                    kind={kind}
+                    facts={facts}
+                    words={words}
+                    update={advice.update}
+                    onChat={() => navigate('/assistant', { state: { advice: { text: chatMessage(kind, facts, words, advice.update?.at), asks: CHAT_ASKS[kind] } } })}
+                />
+            )}
 
             {toast && createPortal(
                 // Over an open sheet it sits at the top, clear of the sheet's buttons
                 <div className={`c-toast ${sheet ? 'is-top' : ''}`} role="status">
-                    <span>{toast}</span>
-                    <button type="button" onClick={undo}>Undo</button>
+                    <span>{toast.message}</span>
+                    {toast.canUndo && <button type="button" onClick={undo}>Undo</button>}
                 </div>,
                 document.body,
             )}

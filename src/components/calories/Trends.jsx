@@ -125,11 +125,12 @@ const Bmr = ({ body, settings }) => (
             value={num(body.bmr)}
             note={settings.bmr_override
                 ? 'BMR is what your body burns at rest. This is the number you set in Your plan.'
+                : body.scan ? `BMR is what your body burns at rest. This comes from your InBody scan on ${format(parseISO(body.scan.scan_date), 'd MMM yyyy')}.`
                 : 'BMR is what your body burns at rest. It follows your weight, so it moves a little from week to week.'}
         >
             calories a day, even if you stayed in bed
         </Figure>
-        {!settings.bmr_override && (
+        {!settings.bmr_override && !body.scan && (
             <ul className="c-list c-trend-rows is-plain" aria-label="Worked out from">
                 <Row title="Weight" value={`${one(body.kg)} kg`} />
                 <Row title="Height" value={`${one(settings.height_cm)} cm`} />

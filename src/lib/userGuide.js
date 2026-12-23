@@ -82,15 +82,15 @@ export const GUIDE_SECTIONS = [
         icon: 'Flame',
         color: '#f97316',
         summary: 'Pick a cut, maintain or bulk, see how many calories you have left today, log a whole meal in a few taps, and track water, exercise and weight.',
-        keywords: ['calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'fibre', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'burned', 'chart', 'goal', 'plan', 'cut', 'cutting', 'bulk', 'bulking', 'maintain', 'lose weight', 'gain weight', 'target', 'aim', 'on track', 'short', 'workouts', 'limit', 'left', 'over', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'my foods', 'usual', 'yesterday', 'nutrition', 'delete', 'remove', 'edit', 'undo', 'portion', 'log', 'trends', 'analytics', 'average', 'chart'],
+        keywords: ['inbody', 'body scan', 'muscle', 'body fat', 'advice', 'get advice', 'evening update', 'your day', 'calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'fibre', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'burned', 'chart', 'goal', 'plan', 'cut', 'cutting', 'bulk', 'bulking', 'maintain', 'lose weight', 'gain weight', 'target', 'aim', 'on track', 'short', 'workouts', 'limit', 'left', 'over', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'my foods', 'usual', 'yesterday', 'nutrition', 'delete', 'remove', 'edit', 'undo', 'portion', 'log', 'trends', 'analytics', 'average', 'chart'],
         topics: [
             {
                 title: 'The main screen',
-                content: "The big number is how many calories you have left today: your daily goal plus what you burned exercising, minus what you've eaten. Below it are protein, carbs and fat, then your meals, water, exercise and weight. Tap anything to see its details: the big number shows how it adds up, and the nutrients show which foods they came from. Once you've picked a goal, the bar under the number is split by meal and fills up as you eat, and a line below it says what's next.",
+                content: "The big number is how many calories you have left today: your daily goal plus what you burned exercising, minus what you've eaten. Below it are protein, carbs and fat, then your meals, water, exercise and weight, and 'Get advice' at the bottom. Tap anything to see its details: the big number shows how it adds up, and the nutrients show which foods they came from. Once you've picked a goal, the bar under the number is split by meal and fills up as you eat, and a line below it says what's next.",
             },
             {
                 title: 'Your plan: cut, maintain or bulk',
-                content: "Tap 'Set a goal' (later 'Your plan') under the big number, or the sliders button and then 'Your plan'. Pick Cut to lose about 0.3 kg a week, Maintain to stay the same, or Bulk to gain about 0.3 kg a week. The calories come from your BMR (what your body burns at rest, by the Mifflin-St Jeor formula) and everyday movement, estimated at 20% of BMR: Cut is your BMR, Maintain is BMR plus movement, and Bulk is that plus 300. Exercise is always added on top. The same sheet has your weight, target weight, height, age, sex, protein goal (1.6 g per kg), water goal (from your weight) and workouts a week. You can type your own BMR, calories, protein or water; clear the number to go back to the one worked out for you. Changing your plan only affects today onwards, so earlier days keep the plan you had then.",
+                content: "Tap 'Set a goal' (later 'Your plan') under the big number, or the sliders button and then 'Your plan'. Pick Cut to lose about 0.3 kg a week, Maintain to stay the same, or Bulk to gain about 0.3 kg a week. The calories come from your BMR (what your body burns at rest: the number you typed in, or else your latest InBody scan, or else the Mifflin-St Jeor formula) and everyday movement, estimated at 20% of BMR: Cut is your BMR, Maintain is BMR plus movement, and Bulk is that plus 300. Exercise is always added on top. The same sheet has your weight, target weight, height, age, sex, protein goal (1.6 g per kg), water goal (from your weight) and workouts a week. You can type your own BMR, calories, protein or water; clear the number to go back to the one worked out for you. Changing your plan only affects today onwards, so earlier days keep the plan you had then.",
             },
             {
                 title: 'Meal targets and staying on track',
@@ -117,8 +117,16 @@ export const GUIDE_SECTIONS = [
                 content: "Water: tap '+ 250 ml' on the main screen, or tap Water for other amounts, today's drinks, the past week and your daily goal. Exercise: tap + to add one, pick Walking, Incline walk, Running, Gym or Other, and set the minutes. Calories are estimated from your weight (a 30-minute incline walk at 70 kg is about 210) and you can type over them; for Other, 'Estimate' works them out. Tap Exercise to see which days you trained this week; with a goal it counts towards your workouts a week. Weight: tap + to record a weigh-in and see your last 3 months. It compares this week's average with last week's, because water and food move your weight from day to day. In the evening these sheets also say whether you're on track for your goal.",
             },
             {
+                title: 'InBody scans',
+                content: "Open 'Your plan' or tap Weight, then tap 'InBody scan'. Tap 'Add photo' to take a photo of your result sheet or pick one from your gallery. The app reads the weight, muscle, body fat, BMR, visceral fat and body water, and you check them before saving; a number that doesn't fit the others is marked. Tap the photo to read it up close. You can also type the numbers in. The photo is sent to Groq to be read and isn't kept: only the numbers are saved. Your plan then uses the scan's BMR, and the scan's weight is added to your weight log for that day. With two or more scans you see what changed in muscle and fat. Scans can be edited or removed. The Assistant knows your latest scan and the one before it.",
+            },
+            {
+                title: 'Get advice and the evening update',
+                content: "Tap 'Get advice' at the bottom of Calories. During the day it opens 'Right now': where you stand and what to have next, with no verdict on the day. From 7 pm to midnight it's 'Your day': how the day went, your calories, protein, water and exercise against your goals, and one thing to do tomorrow. That update is written when you open Calories after 7 pm, so it's ready before you tap. It's checked every hour while Calories is open, and rewritten only if you logged something new. 'Get advice on your weight' is in the Weight sheet and on your InBody scan. 'Continue chat' takes the advice to the Assistant, where you can ask more. The numbers are worked out by the app and the AI only puts them into words, so today's food, weight and scan numbers are sent to Groq for it, including for the evening update. Without a connection the app writes the advice itself. It's general guidance, not medical advice.",
+            },
+            {
                 title: 'Settings',
-                content: "The sliders button at the top has 'Your plan' (goal, body details, protein and water) and 'My foods'. Until you pick a goal, the big number counts down from your resting burn (BMR), or from the daily goal you set earlier.",
+                content: "The sliders button at the top has 'Your plan' (goal, body details, protein, water and InBody scans) and 'My foods'. Until you pick a goal, the big number counts down from your resting burn (BMR), or from the daily goal you set earlier.",
             },
             {
                 title: 'My foods',
@@ -230,11 +238,15 @@ export const GUIDE_SECTIONS = [
         topics: [
             {
                 title: 'Asking about your data',
-                content: "Ask in plain language, for example 'How much did I spend on food this month?', 'Which habits did I miss this week?' or 'What tasks are overdue?'. The Assistant reads your data to answer; it doesn't change or add anything. Tap 'sources analyzed' under an answer to see what it looked at. The microphone lets you speak your question.",
+                content: "Ask in plain language, for example 'How much did I spend on food this month?', 'Which habits did I miss this week?' 'What tasks are overdue?' or 'Am I gaining muscle?'. It knows your meals, plan, weight and latest InBody scan. The Assistant reads your data to answer; it doesn't change or add anything. Tap 'sources analyzed' under an answer to see what it looked at. The microphone lets you speak your question.",
             },
             {
                 title: 'Summarize my day',
                 content: "Tap 'Summarize my day' (a starter card, or the chip above the input), or type /day. You get one block of text covering today's calories and meals, habits, completed tasks, spending and journal entry, with a Copy button so you can paste it into another chatbot. It's built on your phone and nothing is sent to the AI.",
+            },
+            {
+                title: 'Continue chat from Calories',
+                content: "After 'Get advice' on the Calories page, 'Continue chat' opens the Assistant with that advice already in the chat, and suggests questions to ask next.",
             },
             {
                 title: 'Questions about the app',

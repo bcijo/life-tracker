@@ -41,7 +41,7 @@ const FoodsView = ({ foods, onBack, onOpen }) => {
 };
 
 /** Your plan and saved foods. `startAt` picks where it opens. */
-const SettingsSheet = ({ isOpen, onClose, startAt = 'menu', cal }) => {
+const SettingsSheet = ({ isOpen, onClose, startAt = 'menu', cal, onScan }) => {
     const [view, setView] = useState(startAt);
     const [food, setFood] = useState(null);
     const { planToday, foodCatalog, addCustomFood, updateSavedFood } = cal;
@@ -65,7 +65,7 @@ const SettingsSheet = ({ isOpen, onClose, startAt = 'menu', cal }) => {
                     {item('foods', 'My foods', `${foodCatalog.length} saved`)}
                 </div>
             )}
-            {view === 'plan' && <PlanView cal={cal} onBack={back} onDone={onClose} />}
+            {view === 'plan' && <PlanView cal={cal} onBack={back} onDone={onClose} onScan={onScan} />}
             {view === 'foods' && <FoodsView foods={foodCatalog} onBack={back} onOpen={(f) => { setFood(f.name ? f : null); setView('food'); }} />}
             {view === 'food' && (
                 <FoodForm

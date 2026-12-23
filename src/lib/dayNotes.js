@@ -96,11 +96,12 @@ export const waterHabit = (logs) => {
 
 const STRENGTH = /gym|strength|weight|lift|resistance|squat|deadlift|bench|press|push|pull|calisthenic|crossfit|dumbbell|barbell|kettlebell|leg day/i;
 const WALK = /walk|treadmill/i;
+export const isStrength = (session) => STRENGTH.test(session.name);
 
 /** `sessions` are this week's, `done` the days trained, `daysLeft` the days after today. */
 export const exerciseNote = ({ goal, sessions, done, target, daysLeft, when }) => {
     if (when !== 'evening' || !sessions.length) return null;
-    const strength = sessions.some((s) => STRENGTH.test(s.name));
+    const strength = sessions.some(isStrength);
     const kind = sessions.every((s) => WALK.test(s.name)) ? 'All walks' : 'All cardio';
     if (!strength && sessions.length > 1 && goal === 'bulk') return { text: `${kind} so far. Bulking needs strength training.`, tone: 'off' };
     if (!strength && sessions.length > 1 && goal === 'cut') return { text: 'Good for your cut. One strength day would help you keep muscle.', tone: 'good' };
