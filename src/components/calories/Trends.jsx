@@ -16,13 +16,12 @@ const Trends = ({ cal, onBack, onOpenDay }) => {
     const [rangeId, setRangeId] = useState('week');
     const [nutrient, setNutrient] = useState('protein');
     const range = RANGES.find((r) => r.id === rangeId);
-    const { logs, waterLogs, weightLogs, expectedBmr, bmrSettings, dailySummary } = cal;
-    const goal = Number(bmrSettings.calorie_goal) || null;
+    const { logs, waterLogs, weightLogs, goalOn, dailySummary } = cal;
     const waterGoal = dailySummary.waterGoalMl;
 
     const t = useMemo(
-        () => buildTrends({ logs, waterLogs, weightLogs, restingBurn: expectedBmr, goal, waterGoal, range }),
-        [logs, waterLogs, weightLogs, expectedBmr, goal, waterGoal, range],
+        () => buildTrends({ logs, waterLogs, weightLogs, goalOn, waterGoal, range }),
+        [logs, waterLogs, weightLogs, goalOn, waterGoal, range],
     );
     const per = listOf(range);
     const gap = t.limit - t.eaten;

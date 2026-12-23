@@ -20,8 +20,8 @@ const BY_ID = Object.fromEntries(MEALS.map((m) => [m.id, m]));
 export const mealById = (id) => BY_ID[id] || null;
 
 /** Sensible default meal for the current time of day. */
-export const defaultMealForNow = () => {
-    const hr = new Date().getHours();
+export const defaultMealForNow = (now = new Date()) => {
+    const hr = now.getHours();
     if (hr < 11) return 'breakfast';
     if (hr < 16) return 'lunch';
     if (hr < 19) return 'snack';

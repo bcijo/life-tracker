@@ -61,7 +61,7 @@ const EntryView = ({ entry, catalog, onBack, onSave, onRemove }) => {
 };
 
 /** What was eaten at one meal. Tap a food to change or remove it. */
-const MealSheet = ({ isOpen, onClose, title, entries, catalog, onAddMore, onSave, onRemove }) => {
+const MealSheet = ({ isOpen, onClose, title, entries, target, catalog, onAddMore, onSave, onRemove }) => {
     const [openId, setOpenId] = useState(null);
     useEffect(() => { if (!isOpen) setOpenId(null); }, [isOpen]);
     const open = entries.find((e) => e.id === openId);
@@ -85,7 +85,7 @@ const MealSheet = ({ isOpen, onClose, title, entries, catalog, onAddMore, onSave
             ) : (
                 <div className="c-sheet">
                     <SheetHead title={title} />
-                    <div className="c-figure"><b>{num(sum('calories'))}</b><span>calories</span></div>
+                    <div className="c-figure"><b>{num(sum('calories'))}</b><span>{target ? `of about ${num(target)} calories` : 'calories'}</span></div>
                     <p className="c-note" style={{ marginTop: 6 }}>
                         Protein {num(sum('protein_g'))} g, carbs {num(sum('carbs_g'))} g, fat {num(sum('fat_g'))} g
                     </p>

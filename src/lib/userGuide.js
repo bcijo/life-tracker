@@ -81,12 +81,20 @@ export const GUIDE_SECTIONS = [
         category: 'Health',
         icon: 'Flame',
         color: '#f97316',
-        summary: 'See how many calories you have left today, log a whole meal in a few taps, and track water, exercise and weight.',
-        keywords: ['calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'fibre', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'goal', 'limit', 'left', 'over', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'my foods', 'usual', 'yesterday', 'nutrition', 'delete', 'remove', 'edit', 'undo', 'portion', 'log', 'trends', 'analytics', 'average', 'chart'],
+        summary: 'Pick a cut, maintain or bulk, see how many calories you have left today, log a whole meal in a few taps, and track water, exercise and weight.',
+        keywords: ['calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'fibre', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'goal', 'plan', 'cut', 'cutting', 'bulk', 'bulking', 'maintain', 'lose weight', 'gain weight', 'target', 'aim', 'on track', 'short', 'workouts', 'limit', 'left', 'over', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'my foods', 'usual', 'yesterday', 'nutrition', 'delete', 'remove', 'edit', 'undo', 'portion', 'log', 'trends', 'analytics', 'average', 'chart'],
         topics: [
             {
                 title: 'The main screen',
-                content: "The big number is how many calories you have left today: your daily goal plus what you burned exercising, minus what you've eaten. If you go past it, the number shows how far over you are. Below it are protein, carbs and fat, then your meals, water, exercise and weight. Tap anything to see its details: the big number shows how it adds up, and the nutrients show which foods they came from.",
+                content: "The big number is how many calories you have left today: your daily goal plus what you burned exercising, minus what you've eaten. Below it are protein, carbs and fat, then your meals, water, exercise and weight. Tap anything to see its details: the big number shows how it adds up, and the nutrients show which foods they came from. Once you've picked a goal, the bar under the number is split by meal and fills up as you eat, and a line below it says what's next.",
+            },
+            {
+                title: 'Your plan: cut, maintain or bulk',
+                content: "Tap 'Set a goal' (later 'Your plan') under the big number, or the sliders button and then 'Your plan'. Pick Cut to lose about 0.3 kg a week, Maintain to stay the same, or Bulk to gain about 0.3 kg a week. The calories come from your BMR (what your body burns at rest, by the Mifflin-St Jeor formula) and everyday movement, estimated at 20% of BMR: Cut is your BMR, Maintain is BMR plus movement, and Bulk is that plus 300. Exercise is always added on top. The same sheet has your weight, target weight, height, age, sex, protein goal (1.6 g per kg), water goal (from your weight) and workouts a week. You can type your own BMR, calories, protein or water; clear the number to go back to the one worked out for you. Changing your plan only affects today onwards, so earlier days keep the plan you had then.",
+            },
+            {
+                title: 'Meal targets and staying on track',
+                content: "With a goal, each meal still to come shows 'Aim for about 250' and each logged meal shows its target, with a tick when it helps your goal. Targets start at 25% breakfast, 35% lunch, 10% snack and 30% dinner. After 7 days with at least two meals logged they follow how you usually eat, and they adjust through the day to what you've already had. Pre-workout and Post-workout count towards the day but have no target. On a cut only eating too much counts as off track, on a bulk only eating too little, and on Maintain either. The page only says you're short or over from 7 pm, when the day is nearly done.",
             },
             {
                 title: 'Logging a meal',
@@ -106,11 +114,11 @@ export const GUIDE_SECTIONS = [
             },
             {
                 title: 'Water, exercise and weight',
-                content: "Water: tap '+ 250 ml' on the main screen, or tap Water for other amounts, today's drinks and your daily goal. Exercise: tap +, pick Walking, Incline walk, Running, Gym or Other, and set the minutes. Calories are estimated from your weight (a 30-minute incline walk at 70 kg is about 210) and you can type over them; for Other, 'Estimate' works them out. Weight: tap + to record a weigh-in; tapping Weight also shows your last 3 months as a line.",
+                content: "Water: tap '+ 250 ml' on the main screen, or tap Water for other amounts, today's drinks, the past week and your daily goal. Exercise: tap + to add one, pick Walking, Incline walk, Running, Gym or Other, and set the minutes. Calories are estimated from your weight (a 30-minute incline walk at 70 kg is about 210) and you can type over them; for Other, 'Estimate' works them out. Tap Exercise to see which days you trained this week; with a goal it counts towards your workouts a week. Weight: tap + to record a weigh-in and see your last 3 months. It compares this week's average with last week's, because water and food move your weight from day to day. In the evening these sheets also say whether you're on track for your goal.",
             },
             {
-                title: 'Daily goal and settings',
-                content: "Tap the sliders button at the top. 'Daily goal' offers Lose weight slowly, Keep my weight, Gain weight or your own number. Until you choose, it uses your resting burn (BMR), worked out with the Mifflin-St Jeor formula from the weight, height, age and sex in 'Body details'. Exercise is always added on top. The water goal is here too.",
+                title: 'Settings',
+                content: "The sliders button at the top has 'Your plan' (goal, body details, protein and water) and 'My foods'. Until you pick a goal, the big number counts down from your resting burn (BMR), or from the daily goal you set earlier.",
             },
             {
                 title: 'My foods',

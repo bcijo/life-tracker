@@ -36,7 +36,7 @@ npm run dev
 
 ### Database setup
 
-Run the SQL files in `src/lib/` in your Supabase SQL editor, starting with `schema.sql`, then the feature schemas (`social-schema.sql`, `calories_schema.sql`, `journal_entries_schema.sql`, `create_ai_tables.sql`, etc.) and the `add_*` migrations as needed.
+Run the SQL files in `src/lib/` in your Supabase SQL editor, starting with `schema.sql`, then the feature schemas (`social-schema.sql`, `calories_schema.sql`, `calorie_plan_migration.sql`, `journal_entries_schema.sql`, `create_ai_tables.sql`, etc.) and the `add_*` migrations as needed.
 
 ### Scripts
 

@@ -142,6 +142,9 @@ function useLifeContext() {
                     proteinG: caloriesToday?.totalProtein || 0,
                     carbsG: caloriesToday?.totalCarbs || 0,
                     fatG: caloriesToday?.totalFat || 0,
+                    waterMl: caloriesToday?.totalWaterMl || 0,
+                    // Cut, maintain or bulk, with the day's targets (calories are before exercise)
+                    plan: caloriesToday?.plan || 'No goal picked yet',
                 },
             },
             _raw: {

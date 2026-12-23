@@ -33,7 +33,7 @@ const groupByDate = (rows) => rows.reduce((map, r) => {
 }, new Map());
 
 /** One record per day, oldest first, ending `offset` days before today. */
-const daysOf = ({ byLog, byWater, byWeight, restingBurn, goal, today }, count, offset = 0) => (
+const daysOf = ({ byLog, byWater, byWeight, goalOn, today }, count, offset = 0) => (
     Array.from({ length: count }, (_, i) => {
         const date = iso(subDays(today, offset + count - 1 - i));
         const logs = byLog.get(date) || [];
@@ -51,7 +51,7 @@ const daysOf = ({ byLog, byWater, byWeight, restingBurn, goal, today }, count, o
             isToday: offset + count - 1 - i === 0,
             logged: food.length > 0,
             eaten: food.reduce((t, l) => t + n(l.calories), 0),
-            limit: (goal || restingBurn) + exercise,
+            limit: goalOn(date) + exercise,
             exercise,
             minutes: moves.reduce((t, l) => t + n(l.duration_mins), 0),
             sessions: moves.length,
@@ -62,9 +62,9 @@ const daysOf = ({ byLog, byWater, byWeight, restingBurn, goal, today }, count, o
     })
 );
 
-export const buildTrends = ({ logs, waterLogs, weightLogs, restingBurn, goal, waterGoal, range, today = new Date() }) => {
+export const buildTrends = ({ logs, waterLogs, weightLogs, goalOn, waterGoal, range, today = new Date() }) => {
     const byWeight = groupByDate(weightLogs);
-    const ctx = { byLog: groupByDate(logs), byWater: groupByDate(waterLogs), byWeight, restingBurn, goal, today };
+    const ctx = { byLog: groupByDate(logs), byWater: groupByDate(waterLogs), byWeight, goalOn, today };
     const days = daysOf(ctx, range.days);
     const previous = daysOf(ctx, range.days, range.days);
     const counted = days.filter((d) => d.logged && !d.isToday);

@@ -46,6 +46,12 @@ function caloriesSection(today) {
         `(BMR ${num(today.expectedBmr)} + exercise ${num(today.exerciseBurn)}) · ` +
         `Net ${net > 0 ? '+' : ''}${num(net)} kcal (${net <= 0 ? 'deficit' : 'surplus'})`
     );
+    if (today.plan) {
+        lines.push(
+            `- Goal: ${today.plan.goal}, ${num(today.plan.calories + (today.exerciseBurn || 0))} kcal to eat with exercise included · ` +
+            `protein goal ${num(today.plan.protein)} g`
+        );
+    }
     lines.push(
         `- Macros: protein ${oneDecimal(today.totalProtein)} g · carbs ${oneDecimal(today.totalCarbs)} g · ` +
         `fat ${oneDecimal(today.totalFat)} g · fiber ${oneDecimal(today.totalFiber)} g · sugar ${oneDecimal(today.totalSugar)} g`

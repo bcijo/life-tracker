@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { smoothPath } from '../../lib/curve';
 
 /**
  * Picking a point on a chart: tap or slide a finger along it (arrow keys work
@@ -93,7 +94,7 @@ export const BarChart = ({ bars, label, format, summary, showLimit = false, goal
     );
 };
 
-/** A line through [{ date, value, title }], spaced by date. For weight, so it doesn't start at zero. */
+/** A smooth line through [{ date, value, title }], spaced by date. It doesn't start at zero, so small changes show. */
 export const LineChart = ({ points, label, format, summary }) => {
     const first = Date.parse(points[0].date);
     const span = Math.max(1, Date.parse(points[points.length - 1].date) - first);
@@ -121,7 +122,7 @@ export const LineChart = ({ points, label, format, summary }) => {
                     {high - low >= 0.2 && <div className="c-line-grid" style={{ top: `${y(low)}%` }}><span>{low.toFixed(1)}</span></div>}
                     {points.length > 1 && (
                         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                            <path d={points.map((p, i) => `${i ? 'L' : 'M'}${x(p).toFixed(2)} ${y(p.value).toFixed(2)}`).join(' ')} />
+                            <path d={smoothPath(points.map((p) => [x(p), y(p.value)]))} />
                         </svg>
                     )}
                     {nearest && <div className="c-line-hair" style={{ left: `${x(nearest)}%` }} />}

@@ -17,9 +17,10 @@ const newItem = (food, parsed) => ({ key: foodKey(food), food, portion: defaultP
  * ("2 roti, dal and curd") finds each food in it.
  *
  * `plate` is what's been picked so far. The page holds it, so closing the
- * sheet by accident doesn't lose it.
+ * sheet by accident doesn't lose it. `calm` is on until the evening, when the
+ * total is never called "over".
  */
-const AddFoodSheet = ({ isOpen, onClose, meal, setMeal, plate, setPlate, date, left, cal, onLog }) => {
+const AddFoodSheet = ({ isOpen, onClose, meal, setMeal, plate, setPlate, date, left, limit, calm, cal, onLog }) => {
     const [text, setText] = useState('');
     const [found, setFound] = useState({}); // foods looked up online, by what was typed
     const [looking, setLooking] = useState('');
@@ -254,7 +255,7 @@ const AddFoodSheet = ({ isOpen, onClose, meal, setMeal, plate, setPlate, date, l
                         <div className="c-foot">
                             <div className="c-foot-text" aria-live="polite">
                                 <b>{num(total)} calories</b>
-                                <span>{after >= 0 ? `${num(after)} left after this` : `${num(-after)} over after this`}</span>
+                                <span>{after >= 0 ? `${num(after)} left after this` : calm ? `${num(limit - after)} of ${num(limit)} after this` : `${num(-after)} over after this`}</span>
                             </div>
                             <button type="button" className="c-btn" onClick={log} disabled={saving}>
                                 {saving ? 'Adding…' : `Add ${plate.length} ${plate.length === 1 ? 'food' : 'foods'}`}
