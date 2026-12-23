@@ -82,7 +82,7 @@ export const GUIDE_SECTIONS = [
         icon: 'Flame',
         color: '#f97316',
         summary: 'Pick a cut, maintain or bulk, see how many calories you have left today, log a whole meal in a few taps, and track water, exercise and weight.',
-        keywords: ['calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'fibre', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'goal', 'plan', 'cut', 'cutting', 'bulk', 'bulking', 'maintain', 'lose weight', 'gain weight', 'target', 'aim', 'on track', 'short', 'workouts', 'limit', 'left', 'over', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'my foods', 'usual', 'yesterday', 'nutrition', 'delete', 'remove', 'edit', 'undo', 'portion', 'log', 'trends', 'analytics', 'average', 'chart'],
+        keywords: ['calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'fibre', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'burned', 'chart', 'goal', 'plan', 'cut', 'cutting', 'bulk', 'bulking', 'maintain', 'lose weight', 'gain weight', 'target', 'aim', 'on track', 'short', 'workouts', 'limit', 'left', 'over', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'my foods', 'usual', 'yesterday', 'nutrition', 'delete', 'remove', 'edit', 'undo', 'portion', 'log', 'trends', 'analytics', 'average', 'chart'],
         topics: [
             {
                 title: 'The main screen',
@@ -125,8 +125,16 @@ export const GUIDE_SECTIONS = [
                 content: "In settings (the sliders button), 'My foods' lists every food you've saved. Tap one to correct its values or serving size, or tap 'New food' to add one.",
             },
             {
-                title: 'Trends',
-                content: "Tap the chart button at the top for your Week, Month or 3 months: average calories a day and how that compares with your limit, your biggest meal, the foods most of your calories come from, nutrients, weight, water and exercise. Tap or slide along a chart to see one day, then 'Open day' to go to it. Averages only count finished days with food logged, so today isn't included. 'See every day in a table' at the bottom lists the numbers.",
+                title: 'Trends: when it opens',
+                content: "The chart button appears at the top of Calories once you've logged food on 7 days, not counting today. The days don't have to be in a row. Week opens after 7 days, Month after 14 and 3 months after 30. Trends only covers finished days, so today shows up tomorrow.",
+            },
+            {
+                title: 'Trends: Energy, Food and Body',
+                content: "Energy compares what you ate with what you burned. The orange line is what you ate, the other line is what you burned, and the space between them is filled in: orange for a surplus, the theme colour for a deficit. The dashed line is your BMR and the small line underneath is exercise. Burned is BMR plus daily movement (estimated at 20% of BMR) plus exercise. The list below adds it all up; tap BMR or Exercise to read more. Food has Meals (how much you eat at each meal), Foods (what most of your calories come from) and Nutrients (protein, carbs, fat, fibre and sugar). Body has Weight, Water and Exercise. Each opens its own page.",
+            },
+            {
+                title: 'Trends: reading the lines',
+                content: "Slide a finger along a line to see one day. On Energy every number on the page follows your finger; 'Show average' goes back, and 'Open this day' takes you to that day's meals. Month shows 3-day averages and 3 months shows weekly averages, so one odd day doesn't hide the direction. Days without food logged are left out of food averages, and the list then says how many days it counted.",
             },
             {
                 title: 'Past days',

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { format, subDays, addDays, parseISO, startOfWeek, differenceInCalendarDays } from 'date-fns';
-import { ChevronLeft, ChevronRight, ChevronDown, ChartNoAxesColumn, SlidersHorizontal, Plus, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, ChartSpline, SlidersHorizontal, Plus, Check } from 'lucide-react';
 import useCalories from '../hooks/useCalories';
 import useNow from '../hooks/useNow';
 import AddFoodSheet from '../components/calories/AddFoodSheet';
@@ -13,6 +13,7 @@ import { Note, BudgetSheet, NutritionSheet, WaterSheet, ExerciseSheet, WeightShe
 import { num, one, litres } from '../components/calories/parts';
 import { MEALS, MAIN_MEALS, mealById, defaultMealForNow } from '../lib/meals';
 import { describeDay } from '../lib/dayLabel';
+import { daysLogged, rangesFor } from '../lib/trends';
 import { mealLine, baseName, portionGrams } from '../lib/portion';
 import { goalLabel, mealShares, dayProgress } from '../lib/plan';
 import { isEvening, statusNote, waterNote, waterHabit, exerciseNote, weightTrend, weightWords, weightNote } from '../lib/dayNotes';
@@ -39,7 +40,12 @@ const Calories = () => {
     const label = describeDay(date, now);
     // A day is judged once it's nearly done: nothing is called short or over before the evening
     const when = !label.isToday ? 'past' : isEvening(now) ? 'evening' : 'day';
-    const isTrends = params.get('view') === 'trends';
+    // Trends stay out of sight until there are enough days to say something true
+    const [trendsView, setTrendsView] = useState({ tab: 'energy', range: 'week' });
+    const logged = useMemo(() => daysLogged(logs, today), [logs, today]);
+    const ranges = useMemo(() => rangesFor(logged), [logged]);
+    const isTrends = params.get('view') === 'trends' && (ranges.length > 0 || cal.loadingLogs);
+    const topic = isTrends ? params.get('topic') : null;
 
     // ── Undo: a removed entry leaves the screen now and the database a moment later
     const pending = useRef(null);
@@ -68,7 +74,7 @@ const Calories = () => {
         return () => { document.removeEventListener('visibilitychange', onHide); settle(); };
     }, [settle]);
 
-    useEffect(() => { window.scrollTo(0, 0); }, [isTrends]);
+    useEffect(() => { window.scrollTo(0, 0); }, [isTrends, topic]);
 
     const close = () => setSheet(null);
     const openAdd = (meal) => { setAddMeal(meal); setSheet({ name: 'add' }); };
@@ -154,7 +160,14 @@ const Calories = () => {
         return (
             <Trends
                 cal={cal}
-                onBack={() => (window.history.state?.idx > 0 ? navigate(-1) : setParams({}, { replace: true }))}
+                now={now}
+                ranges={ranges}
+                logged={logged}
+                view={trendsView}
+                onView={(changes) => setTrendsView((v) => ({ ...v, ...changes }))}
+                topic={topic}
+                onTopic={(id) => setParams({ view: 'trends', topic: id })}
+                onBack={() => (window.history.state?.idx > 0 ? navigate(-1) : setParams(topic ? { view: 'trends' } : {}, { replace: true }))}
                 onOpenDay={(d) => { setDate(d); setParams({}); }}
             />
         );
@@ -180,7 +193,7 @@ const Calories = () => {
                 <button type="button" className="c-icon" onClick={() => goTo(iso(subDays(parseISO(date), 1)))} data-step="" aria-label="Day before"><ChevronLeft size={20} /></button>
                 {!label.isToday && <button type="button" className="c-icon" onClick={() => goTo(iso(addDays(parseISO(date), 1)))} data-step="" aria-label="Day after"><ChevronRight size={20} /></button>}
                 <span className="c-top-space" />
-                <button type="button" className="c-icon" onClick={() => setParams({ view: 'trends' })} aria-label="Trends"><ChartNoAxesColumn size={21} /></button>
+                {ranges.length > 0 && <button type="button" className="c-icon" onClick={() => setParams({ view: 'trends' })} aria-label="Trends"><ChartSpline size={21} /></button>}
                 <button type="button" className="c-icon" onClick={() => setSheet({ name: 'settings', at: 'menu' })} aria-label="Settings"><SlidersHorizontal size={20} /></button>
             </header>
             {!label.isToday && <button type="button" className="c-link c-back-today" onClick={() => setDate(today)}>Back to today</button>}

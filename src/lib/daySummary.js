@@ -43,7 +43,7 @@ function caloriesSection(today) {
     const net = Number(today.netBalance) || 0;
     lines.push(
         `- Intake ${num(today.totalIntake)} kcal · Burn ${num(today.totalBurn)} kcal ` +
-        `(BMR ${num(today.expectedBmr)} + exercise ${num(today.exerciseBurn)}) · ` +
+        `(BMR ${num(today.expectedBmr)} + daily movement ${num(today.movementBurn)} + exercise ${num(today.exerciseBurn)}) · ` +
         `Net ${net > 0 ? '+' : ''}${num(net)} kcal (${net <= 0 ? 'deficit' : 'surplus'})`
     );
     if (today.plan) {

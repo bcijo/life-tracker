@@ -16,6 +16,7 @@ export const goalLabel = (id) => GOALS.find((g) => g.id === id)?.label || '';
 
 /** Everyday movement (walking around, chores) as a share of BMR. An estimate. */
 export const MOVEMENT = 0.2;
+export const movementOf = (bmr) => Math.round(bmr * MOVEMENT);
 const CALORIES_PER_KG = 7700;
 const BULK_EXTRA = 300;
 

@@ -136,6 +136,7 @@ function useLifeContext() {
                 caloriesToday: {
                     intakeKcal: caloriesToday?.totalIntake || 0,
                     bmrKcal: caloriesToday?.expectedBmr || 0,
+                    dailyMovementKcal: caloriesToday?.movementBurn || 0,
                     exerciseBurnKcal: caloriesToday?.exerciseBurn || 0,
                     totalBurnKcal: caloriesToday?.totalBurn || 0,
                     netKcal: caloriesToday?.netBalance || 0,

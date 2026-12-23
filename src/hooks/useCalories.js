@@ -3,7 +3,7 @@ import { format, subDays } from 'date-fns';
 import { supabase } from '../lib/supabase';
 import { lookupFoodNutritionPer100g, estimateExerciseBurn } from '../lib/groq';
 import { INDIAN_FOOD_SEED, normalizeFoodName, parseNaturalFoodQuery, resolveFoodUnit, isLiquidFood } from '../lib/indianFoodCatalog';
-import { planOn, targetsFor } from '../lib/plan';
+import { movementOf, planOn, targetsFor } from '../lib/plan';
 import { useProfile } from './useProfile';
 import useCaloriePlan from './useCaloriePlan';
 
@@ -1371,7 +1371,8 @@ export default function useCalories(selectedDateStr = null) {
             burnLogs.reduce((sum, l) => sum + (parseFloat(l.calories) || 0), 0)
         );
 
-        const totalBurn = expectedBmr + exerciseBurn;
+        const movementBurn = movementOf(expectedBmr);
+        const totalBurn = expectedBmr + movementBurn + exerciseBurn;
         const netBalance = totalIntake - totalBurn; // Negative = Deficit, Positive = Surplus
 
         // Hydration calculation: combine water_logs and any water in calorie_logs
@@ -1408,6 +1409,7 @@ export default function useCalories(selectedDateStr = null) {
             totalFiber,
             totalSugar,
             expectedBmr,
+            movementBurn,
             exerciseBurn,
             totalBurn,
             netBalance,
@@ -1458,7 +1460,7 @@ export default function useCalories(selectedDateStr = null) {
             const exBurn = Math.round(
                 dayLogs.filter(l => l.type === 'burn').reduce((s, l) => s + (parseFloat(l.calories) || 0), 0)
             );
-            const totalBurn = expectedBmr + exBurn;
+            const totalBurn = expectedBmr + movementOf(expectedBmr) + exBurn;
             days.push({
                 date: dStr,
                 dayLabel: format(d, 'EEE'),
