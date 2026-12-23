@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { format, subDays, addDays, parseISO, startOfWeek, differenceInCalendarDays } from 'date-fns';
-import { ChevronLeft, ChevronRight, ChevronDown, ChartSpline, SlidersHorizontal, Plus, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, ChartSpline, SlidersHorizontal, Plus, Check, Camera } from 'lucide-react';
 import useCalories from '../hooks/useCalories';
 import useNow from '../hooks/useNow';
 import useAdvice from '../hooks/useAdvice';
 import AddFoodSheet from '../components/calories/AddFoodSheet';
+import MealPhotoSheet from '../components/calories/MealPhotoSheet';
 import MealSheet from '../components/calories/MealSheet';
 import SettingsSheet from '../components/calories/SettingsSheet';
 import InbodySheet from '../components/calories/InbodySheet';
@@ -35,6 +36,8 @@ const Calories = () => {
     const [sheet, setSheet] = useState(null); // { name, meal?, at?, adding?, kind?, back? }
     const [plate, setPlate] = useState([]);
     const [addMeal, setAddMeal] = useState(defaultMealForNow);
+    const [photoFile, setPhotoFile] = useState(null);
+    const photoInputRef = useRef(null);
     const [toast, setToast] = useState(null);
     const [params, setParams] = useSearchParams();
     const navigate = useNavigate();
@@ -225,9 +228,23 @@ const Calories = () => {
                 <button type="button" className="c-icon" onClick={() => goTo(iso(subDays(parseISO(date), 1)))} data-step="" aria-label="Day before"><ChevronLeft size={20} /></button>
                 {!label.isToday && <button type="button" className="c-icon" onClick={() => goTo(iso(addDays(parseISO(date), 1)))} data-step="" aria-label="Day after"><ChevronRight size={20} /></button>}
                 <span className="c-top-space" />
+                <button type="button" className="c-icon" onClick={() => photoInputRef.current?.click()} aria-label="Photo of meal"><Camera size={20} /></button>
                 {ranges.length > 0 && <button type="button" className="c-icon" onClick={() => setParams({ view: 'trends' })} aria-label="Trends"><ChartSpline size={21} /></button>}
                 <button type="button" className="c-icon" onClick={() => setSheet({ name: 'settings', at: 'menu' })} aria-label="Settings"><SlidersHorizontal size={20} /></button>
             </header>
+            <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    setAddMeal(nextMeal || defaultMealForNow(now));
+                    setPhotoFile(file);
+                }}
+            />
             {!label.isToday && <button type="button" className="c-link c-back-today" onClick={() => setDate(today)}>Back to today</button>}
 
             <button type="button" className={`c-hero ${over && !calm && !targets ? 'is-over' : ''}`} onClick={() => setSheet({ name: 'budget' })}>
@@ -349,6 +366,17 @@ const Calories = () => {
                 calm={when === 'day'}
                 cal={cal}
                 onLog={logPlate}
+            />
+            <MealPhotoSheet
+                isOpen={Boolean(photoFile)}
+                file={photoFile}
+                meal={addMeal}
+                setMeal={setAddMeal}
+                date={date}
+                left={left}
+                cal={cal}
+                onPickAnother={() => photoInputRef.current?.click()}
+                onClose={() => setPhotoFile(null)}
             />
             <MealSheet
                 isOpen={sheet?.name === 'meal' && Boolean(mealSheet?.entries.length)}

@@ -1188,6 +1188,102 @@ Return ONLY a valid JSON object with NO markdown fences and NO extra commentary 
     throw lastError || new Error("Failed to scan nutrition label image");
 }
 
+const cleanCopy = (value) => String(value || '')
+    .replace(/[—–-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Identifies all visible foods on a meal photo via Groq Vision, estimates
+ * approximate weights, and returns optional normalized (x, y) percentages
+ * (0 to 100) for placing calm highlights on the plate.
+ */
+export async function identifyMealFromPhoto(base64ImageDataUrl) {
+    const apiKey = import.meta.env.VITE_GROQ_API_KEY;
+    if (!apiKey) throw new Error('VITE_GROQ_API_KEY is missing');
+
+    const prompt = `Identify every distinct edible food or drink visible in this meal photo.
+Return strictly valid JSON with NO markdown and NO commentary:
+{
+  "items": [
+    {
+      "name": "Cooked white rice",
+      "short": "Rice",
+      "grams": 170,
+      "count": null,
+      "unit": null,
+      "note": "About 1 bowl cooked",
+      "x": 24,
+      "y": 79
+    }
+  ]
+}
+
+Rules:
+- Use common, searchable food names (e.g. "Boiled egg", "Cooked white rice", "Cucumber slices", "Chicken curry", "Dal", "Roti").
+- Estimate realistic cooked weight in grams (or ml for drinks) using visual plate size and cues.
+- Only set count and unit when clearly countable (e.g. 1 egg, 2 roti, 3 idli); otherwise use null.
+- short: 1 or 2 word label for small pins.
+- note: concise visual clue under 32 characters (e.g. "4 pieces with gravy"), or empty string.
+- x and y: approximate center of that food on the image from 0 to 100 (left to right, top to bottom). Omit or null if unsure.
+- Do not use hyphens or dashes in name, short, or note.
+- Max 12 items.`;
+
+    const payload = {
+        model: VISION_MODEL_NAME,
+        messages: [
+            {
+                role: 'user',
+                content: [
+                    { type: 'text', text: prompt },
+                    { type: 'image_url', image_url: { url: base64ImageDataUrl } },
+                ],
+            },
+        ],
+        temperature: 0.1,
+        max_tokens: 900,
+        response_format: { type: 'json_object' },
+    };
+
+    const data = await fetchGroqWithRetry(payload, apiKey, 2);
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) throw new Error('No response from vision model');
+
+    const parsed = extractJsonObject(content);
+    const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
+
+    return rawItems
+        .slice(0, 12)
+        .map((it, idx) => {
+            const name = cleanCopy(it?.name);
+            if (!name) return null;
+            const rawShort = cleanCopy(it?.short);
+            const short = rawShort || name.split(' ').slice(0, 2).join(' ');
+            const grams = Math.max(5, Math.min(2000, Math.round(Number(it?.grams) || 100)));
+            const countNum = Number(it?.count);
+            const count = Number.isFinite(countNum) && countNum > 0 ? Math.round(countNum * 2) / 2 : null;
+            const unit = it?.unit ? cleanCopy(it.unit).toLowerCase() : null;
+            const xNum = Number(it?.x);
+            const yNum = Number(it?.y);
+            const hasCoords = it?.x !== null && it?.x !== undefined && it?.y !== null && it?.y !== undefined
+                && Number.isFinite(xNum) && Number.isFinite(yNum)
+                && xNum >= 0 && xNum <= 100 && yNum >= 0 && yNum <= 100;
+
+            return {
+                id: `scan-${idx}-${Date.now()}`,
+                name,
+                short: short.slice(0, 18),
+                grams,
+                count,
+                unit,
+                note: cleanCopy(it?.note).slice(0, 42),
+                x: hasCoords ? xNum : null,
+                y: hasCoords ? yNum : null,
+            };
+        })
+        .filter(Boolean);
+}
+
 /**
  * Reads the numbers off a photo of an InBody (body composition) result sheet.
  * Returns them as printed; lib/inbody.js converts and checks them.
