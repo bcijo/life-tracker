@@ -218,14 +218,15 @@ html.theme-zen {
 
 /* InBody: numbers, units and changes each keep to their own column */
 .c-scan-value { flex-shrink: 0; display: grid; grid-template-columns: 58px 40px 44px; column-gap: 6px; align-items: baseline; font-size: 17px; font-variant-numeric: tabular-nums; }
+.c-scan-value.is-single { grid-template-columns: 58px 40px; }
 .c-scan-value b { font-weight: 600; text-align: right; }
 .c-scan-value small { font-size: 14px; color: var(--text-secondary); white-space: nowrap; }
 .c-scan-value i { grid-column: 3; font-style: normal; font-size: 15px; text-align: right; color: var(--text-secondary); }
 .c-scan-value i.is-good { color: var(--c-link); font-weight: 600; }
 .c-scan-date { flex-shrink: 0; font-size: 16px; }
 .c-scan-date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
-.c-photo.is-page { max-height: 200px; object-position: top; }
-.c-sheet-photo { display: block; width: 100%; padding: 0; background: none; border: none; border-radius: 16px; overflow: auto; cursor: zoom-in; overscroll-behavior: contain; }
+.c-photo.is-page { max-height: 200px; margin-bottom: 0; object-position: top; }
+.c-sheet-photo { display: block; width: 100%; margin-bottom: 10px; padding: 0; background: none; border: none; border-radius: 16px; overflow: auto; cursor: zoom-in; overscroll-behavior: contain; }
 .c-sheet-photo.is-zoomed { max-height: 46vh; cursor: zoom-out; }
 .c-sheet-photo.is-zoomed .c-photo { width: 240%; max-width: none; max-height: none; }
 

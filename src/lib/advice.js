@@ -167,7 +167,7 @@ export const dayRows = (f) => {
     const wrong = f.left < 0 ? f.goal !== 'bulk' : under === 'short';
     const calories = f.next ? { note: `${num(f.left)} left`, tone: 'plain' }
         : near && f.goal ? { note: 'On target', tone: 'good' }
-            : { note: `${num(off)} ${f.left < 0 ? 'over' : under}`, tone: wrong ? 'off' : 'plain' };
+            : { note: `${num(round10(off))} ${f.left < 0 ? 'over' : under}`, tone: wrong ? 'off' : 'plain' };
     const drink = waterNote({ total: f.water.ml, goal: f.water.goal, when: 'evening', now: f.now });
     const minutes = f.moves.reduce((t, l) => t + (Number(l.duration_mins) || 0), 0);
     return [

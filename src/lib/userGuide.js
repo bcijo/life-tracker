@@ -367,28 +367,39 @@ const sectionToMarkdown = (s) => [
 /** The whole guide as Markdown. */
 export const guideToMarkdown = (sections = GUIDE_SECTIONS) => sections.map(sectionToMarkdown).join('\n\n---\n\n');
 
-/**
- * The guide sections most relevant to a question or topic, as Markdown,
- * followed by a list of every section so the reader knows what else exists.
- * Keeps what the Assistant sends to the AI small.
- */
 const STOP_WORDS = new Set(['how', 'what', 'where', 'when', 'why', 'who', 'does', 'did', 'can', 'the', 'and', 'for', 'with', 'into', 'from', 'that', 'this', 'there', 'work', 'works', 'use', 'using', 'app', 'lifetracker', 'you', 'your', 'are', 'get', 'set', 'add', 'make', 'want', 'need', 'about', 'show', 'tell']);
 
-export const guideForTopic = (topic, maxSections = 3) => {
-    const words = String(topic || '').toLowerCase().split(/[^a-z0-9/]+/).filter((w) => w.length > 2 && !STOP_WORDS.has(w));
-    const scored = GUIDE_SECTIONS.map((s) => {
-        const haystack = [s.title, s.summary, ...(s.keywords || []), ...s.topics.map((t) => `${t.title} ${t.content}`)].join(' ').toLowerCase();
-        const keywordHits = (s.keywords || []).filter((k) => String(topic || '').toLowerCase().includes(k)).length;
-        const wordHits = words.filter((w) => haystack.includes(w)).length;
-        return { s, score: keywordHits * 3 + wordHits };
-    }).filter((x) => x.score >= 2).sort((a, b) => b.score - a.score);
+const ALL_TOPICS = GUIDE_SECTIONS.flatMap((s) => s.topics.map((t) => ({ s, title: t.title.toLowerCase(), text: `${t.title} ${t.content}`.toLowerCase(), t })));
 
-    // Keep sections that score close to the best match
-    const best = scored[0]?.score || 0;
-    const picked = scored.filter((x) => x.score >= best * 0.5).slice(0, maxSections).map((x) => x.s);
+/**
+ * The guide topics that best answer a question, as Markdown, best first.
+ * The Assistant can only take in a few thousand characters, so whole topics are
+ * added while they fit (about `room` characters) rather than cutting one short.
+ */
+export const guideForTopic = (topic, room = 2500) => {
+    const asked = String(topic || '').toLowerCase();
+    const words = [...new Set(asked.split(/[^a-z0-9/]+/).filter((w) => w.length > 1 && !STOP_WORDS.has(w)).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w)))];
     const index = GUIDE_SECTIONS.map((s) => `- ${s.title}: ${s.summary}`).join('\n');
-    if (!picked.length) {
-        return `# LifeTracker User Guide (overview)\n\n${index}`;
-    }
-    return `# LifeTracker User Guide (relevant sections)\n\n${guideToMarkdown(picked)}\n\n---\n\n## All guide sections\n${index}`;
+
+    // How well each section fits, from its keywords
+    const fits = new Map(GUIDE_SECTIONS.map((s) => [s, (s.keywords || []).filter((k) => asked.includes(k)).length]));
+    const bestFit = Math.max(...fits.values());
+    // A word found in few topics says more about the question than a common one
+    const has = (text, w) => (w.length > 3 ? text.includes(w) : new RegExp(`\\b${w}`).test(text));
+    const weight = new Map(words.map((w) => [w, Math.log(1 + ALL_TOPICS.length / (1 + ALL_TOPICS.filter((x) => has(x.text, w)).length))]));
+    const ranked = ALL_TOPICS.map((x) => {
+        const hits = words.reduce((sum, w) => sum + (has(x.title, w) ? 3 : has(x.text, w) ? 1 : 0) * weight.get(w), 0);
+        return { ...x, score: hits * (bestFit ? 0.5 + fits.get(x.s) / bestFit : 1) };
+    }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
+    if (!ranked.length) return `# LifeTracker User Guide (overview)\n\n${index}`;
+
+    let used = 0;
+    const picked = ranked.filter((x) => x.score >= ranked[0].score * 0.25)
+        .map((x) => `## ${x.s.title}: ${x.t.title}\n${x.t.content}`)
+        .filter((text, i) => {
+            if (i && used + text.length > room) return false;
+            used += text.length;
+            return true;
+        });
+    return `# LifeTracker User Guide (the parts that fit the question)\n\n${picked.join('\n\n')}`;
 };

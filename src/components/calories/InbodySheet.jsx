@@ -141,7 +141,7 @@ const ScanForm = ({ photo, scan, cal, onBack, onSaved }) => {
 
 const Figure = ({ title, note, value, unit, change, good }) => (
     <PlanRow title={title} note={note}>
-        <span className="c-scan-value">
+        <span className={`c-scan-value ${change === undefined ? 'is-single' : ''}`}>
             <b>{value}</b><small>{unit}</small>
             {change !== undefined && <i className={good ? 'is-good' : ''}>{change ? `${change > 0 ? '+' : '−'}${one(Math.abs(change))}` : change === 0 ? '0' : ''}</i>}
         </span>
@@ -196,7 +196,10 @@ const InbodySheet = ({ isOpen, onClose, onBack, cal, onAdvice, onRemoved }) => {
     const [view, setView] = useState({ name: 'latest' }); // latest | add | form
     const [day, setDay] = useState(null);
     const file = useRef(null);
+    const top = useRef(null);
     useEffect(() => { if (isOpen) { setView({ name: 'latest' }); setDay(null); } }, [isOpen]);
+    // Each view starts at its top, not where the one before was scrolled to
+    useEffect(() => { top.current?.closest('.lt-modal-body')?.scrollTo(0, 0); }, [view, day]);
 
     const at = Math.max(0, scans.findIndex((s) => s.scan_date === day));
     const scan = scans[at];
@@ -205,6 +208,7 @@ const InbodySheet = ({ isOpen, onClose, onBack, cal, onAdvice, onRemoved }) => {
 
     return (
         <Modal isOpen={isOpen} onClose={onClose} maxWidth="420px" ariaLabel="InBody scan">
+            <span ref={top} />
             {view.name === 'form' ? (
                 <ScanForm key={view.id} photo={view.photo} scan={view.scan} cal={cal} onBack={() => setView({ name: view.scan ? 'latest' : 'add' })} onSaved={(date) => { setDay(date); toLatest(); }} />
             ) : adding ? (
