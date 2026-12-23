@@ -81,40 +81,48 @@ export const GUIDE_SECTIONS = [
         category: 'Health',
         icon: 'Flame',
         color: '#f97316',
-        summary: 'Log meals with several foods at once, track water, exercise and weight, and see your daily calorie balance.',
-        keywords: ['calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'nutrition', 'delete', 'undo', 'portion', 'log'],
+        summary: 'See how many calories you have left today, log a whole meal in a few taps, and track water, exercise and weight.',
+        keywords: ['calorie', 'calories', 'food', 'meal', 'breakfast', 'lunch', 'dinner', 'snack', 'pre-workout', 'post-workout', 'workout', 'incline', 'treadmill', 'plate', 'macro', 'protein', 'carbs', 'fat', 'fiber', 'fibre', 'sugar', 'water', 'exercise', 'weight', 'bmr', 'goal', 'limit', 'left', 'over', 'deficit', 'surplus', 'scan', 'label', 'saved foods', 'my foods', 'usual', 'yesterday', 'nutrition', 'delete', 'remove', 'edit', 'undo', 'portion', 'log', 'trends', 'analytics', 'average', 'chart'],
         topics: [
             {
+                title: 'The main screen',
+                content: "The big number is how many calories you have left today: your daily goal plus what you burned exercising, minus what you've eaten. If you go past it, the number shows how far over you are. Below it are protein, carbs and fat, then your meals, water, exercise and weight. Tap anything to see its details: the big number shows how it adds up, and the nutrients show which foods they came from.",
+            },
+            {
                 title: 'Logging a meal',
-                content: "On the Calories page, tap + next to a meal in the log (or '+ Add', which picks a meal from the time of day). Search for a food; you can type amounts like '2 roti' or '200 ml milk'. Pick it and set the portion: choose the unit, use − / + or tap a preset. Tap 'Add more' (or just search again) to put it on the meal's plate. When the plate is complete, tap 'Log to Lunch' (or your chosen meal) to save every item at once. Tap a plate item to change its portion, or × to remove it. The meal can be changed in the row under the search box: Breakfast, Lunch, Snack, Dinner, Pre-workout or Post-workout.",
+                content: "Tap + next to a meal. The foods you usually have at that meal are listed first with the amount you had last time, so tap each one you ate. 'Same as yesterday' picks the whole meal you had last time. Use − and + to change an amount, or tap a picked food to type an exact amount in pieces, cups, grams or ml. When everything is picked, tap 'Add 3 foods' (the number matches what you picked). The bar at the bottom shows the total and what you'll have left. To log to a different meal, tap the meal's name at the top; Pre-workout and Post-workout are there too.",
+            },
+            {
+                title: 'Typing a meal',
+                content: "Type a food in the search box to find it, with an amount if you like: '2 roti', '150 g rice', '200 ml milk'. You can also type the whole meal, such as '2 roti, dal and a bowl of curd'; each food is found separately and one button picks them all.",
             },
             {
                 title: "When a food isn't found",
-                content: "Under the search results you can always 'Look up online' (finds the nutrition values and saves the food to your database), 'Scan a label' (photograph a nutrition table to fill the values in) or 'Enter manually'.",
+                content: "Under the search box, 'Look up online' finds the nutrition values, 'Scan a label' reads them from a photo of the nutrition table, and 'Enter it myself' lets you type them. The food is saved, so you can find it next time.",
             },
             {
-                title: 'The log',
-                content: "Right under the summary, entries are grouped into meals, Exercise and Water, each with its total. Tap a group to expand it and tap a food to see its full nutrition card. Use the + on a row to add to that meal or to log exercise; +250 on the Water row adds 250 ml. Pre-workout and Post-workout appear once something is logged in them.",
-            },
-            {
-                title: 'Deleting and undo',
-                content: "Tap the bin next to an entry (or 'Delete Entry' on its nutrition card). An Undo message stays for a few seconds; tap it to bring the entry back.",
-            },
-            {
-                title: 'Saved Foods',
-                content: 'The Saved Foods tab lists every food in your database. Tap one to see its nutrition, edit its values or serving unit, or add a portion straight to today.',
+                title: 'Changing or removing a logged food',
+                content: "Tap a meal to see what's in it, then tap a food to change its amount, move it to another meal or remove it. After removing something, an Undo message stays for a few seconds; tap it to bring the entry back.",
             },
             {
                 title: 'Water, exercise and weight',
-                content: "Water: the card below the log has 250 ml, 500 ml, 750 ml, 1 L and 'Custom ml' buttons; its 'Undo' removes the last drink. Exercise: tap + on the Exercise row (or '+ Add', then Exercise), pick Walking, Incline walk, Running or Gym and a duration; calories are estimated from your weight using standard MET values (a 30-minute incline walk is about 6 × your weight in kg × 0.5 kcal). Weight: tap the kg button at the top to record a weigh-in.",
+                content: "Water: tap '+ 250 ml' on the main screen, or tap Water for other amounts, today's drinks and your daily goal. Exercise: tap +, pick Walking, Incline walk, Running, Gym or Other, and set the minutes. Calories are estimated from your weight (a 30-minute incline walk at 70 kg is about 210) and you can type over them; for Other, 'Estimate' works them out. Weight: tap + to record a weigh-in; tapping Weight also shows your last 3 months as a line.",
             },
             {
-                title: 'Calorie balance and BMR',
-                content: 'Your daily burn is your BMR (calories your body uses at rest) plus exercise. BMR is calculated with the Mifflin-St Jeor formula from your weight, height, age and gender; tap the sliders button at the top to change these, set a custom BMR, or change your daily water goal. Net balance = intake minus burn: negative is a deficit, positive a surplus.',
+                title: 'Daily goal and settings',
+                content: "Tap the sliders button at the top. 'Daily goal' offers Lose weight slowly, Keep my weight, Gain weight or your own number. Until you choose, it uses your resting burn (BMR), worked out with the Mifflin-St Jeor formula from the weight, height, age and sex in 'Body details'. Exercise is always added on top. The water goal is here too.",
             },
             {
-                title: 'Weekly analytics and past days',
-                content: "Tap the chart button at the top for the last 7 days of calories, macros, water and weight. Use ‹ and › under the tabs (or tap the date) to view or add to any of the last 7 days; 'Today' jumps back. While you're on a past day the log is named after it and the add sheet reminds you that you're not adding to today.",
+                title: 'My foods',
+                content: "In settings (the sliders button), 'My foods' lists every food you've saved. Tap one to correct its values or serving size, or tap 'New food' to add one.",
+            },
+            {
+                title: 'Trends',
+                content: "Tap the chart button at the top for your Week, Month or 3 months: average calories a day and how that compares with your limit, your biggest meal, the foods most of your calories come from, nutrients, weight, water and exercise. Tap or slide along a chart to see one day, then 'Open day' to go to it. Averages only count finished days with food logged, so today isn't included. 'See every day in a table' at the bottom lists the numbers.",
+            },
+            {
+                title: 'Past days',
+                content: "Tap ‹ next to the day to go back one day, or tap the day's name to pick a date. Anything you add goes to the day you're looking at. 'Back to today' returns you to today.",
             },
         ],
     },
