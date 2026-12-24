@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { format, subDays, addDays, parseISO, startOfWeek, differenceInCalendarDays } from 'date-fns';
-import { ChevronLeft, ChevronRight, ChevronDown, ChartSpline, SlidersHorizontal, Plus, Check, Camera } from 'lucide-react';
+import { format, subDays, addDays, parseISO, startOfWeek } from 'date-fns';
+import { ChevronLeft, ChevronRight, ChevronDown, ChartSpline, SlidersHorizontal, Plus, Camera } from 'lucide-react';
 import useCalories from '../hooks/useCalories';
 import useNow from '../hooks/useNow';
 import useAdvice from '../hooks/useAdvice';
@@ -13,16 +13,18 @@ import SettingsSheet from '../components/calories/SettingsSheet';
 import InbodySheet from '../components/calories/InbodySheet';
 import AdviceSheet from '../components/calories/AdviceSheet';
 import Trends from '../components/calories/Trends';
-import { Note, BudgetSheet, NutritionSheet, WaterSheet, ExerciseSheet, WeightSheet } from '../components/calories/DaySheets';
+import { BudgetSheet, NutritionSheet, WaterSheet, ExerciseSheet, WeightSheet } from '../components/calories/DaySheets';
 import { num, one, litres } from '../components/calories/parts';
 import { MEALS, MAIN_MEALS, mealById, defaultMealForNow } from '../lib/meals';
 import { describeDay } from '../lib/dayLabel';
 import { daysLogged, rangesFor } from '../lib/trends';
-import { mealLine, baseName, portionGrams } from '../lib/portion';
+import { baseName, portionGrams } from '../lib/portion';
 import { goalLabel, mealShares, dayProgress } from '../lib/plan';
-import { isEvening, statusNote, waterNote, waterHabit, exerciseNote, weightTrend, weightWords, weightNote } from '../lib/dayNotes';
+import { isEvening, waterNote, waterHabit, exerciseNote, weightTrend, weightNote } from '../lib/dayNotes';
 import { CHAT_ASKS, adviceFacts, chatMessage, clock, snapshotOf } from '../lib/advice';
 import '../styles/calories.css';
+
+const MEAL_CAP = { breakfast: 'AM', lunch: 'Noon', snack: 'Eve', dinner: 'Night' };
 
 const iso = (d) => format(d, 'yyyy-MM-dd');
 const UNDO_MS = 6000;
@@ -133,7 +135,16 @@ const Calories = () => {
         // Entries with a meal the app doesn't know are shown under Snack
         entries: inOrder(day.intakeLogs.filter((l) => (mealById(l.meal_type) ? l.meal_type === m.id : m.id === 'snack'))),
     })).filter((m) => MAIN_MEALS.includes(m.id) || m.entries.length)
-        .map((m) => ({ ...m, calories: m.entries.reduce((t, e) => t + (Number(e.calories) || 0), 0) }));
+        .map((m) => ({
+            ...m,
+            calories: m.entries.reduce((t, e) => t + (Number(e.calories) || 0), 0),
+            protein: m.entries.reduce((t, e) => t + (Number(e.protein_g) || 0), 0),
+            carbs: m.entries.reduce((t, e) => t + (Number(e.carbs_g) || 0), 0),
+            fat: m.entries.reduce((t, e) => t + (Number(e.fat_g) || 0), 0),
+        }));
+
+    const macroEnergy = Math.max(1, day.totalProtein * 4 + day.totalCarbs * 4 + day.totalFat * 9);
+    const hasMacros = day.totalProtein > 0 || day.totalCarbs > 0 || day.totalFat > 0;
 
     const shares = useMemo(() => mealShares(logs, date), [logs, date]);
     // Without a goal the split over the meals is only used for advice
@@ -141,7 +152,6 @@ const Calories = () => {
         goal: targets?.goal || 'maintain', limit, shares, slot, eaten: Object.fromEntries(groups.map((g) => [g.id, g.calories])),
     });
     const progress = targets && split;
-    const status = progress && statusNote({ goal: targets.goal, limit, progress, when });
     const nextMeal = progress ? progress.next?.id : slot;
 
     // ── The week around it
@@ -162,13 +172,7 @@ const Calories = () => {
     }, [waterLogs, date]);
 
     const latest = weightLogs.find((w) => w.date <= date);
-    const earlier = latest && weightLogs.find((w) => differenceInCalendarDays(parseISO(latest.date), parseISO(w.date)) >= 6);
-    const weightChange = earlier ? Math.round((latest.weight_kg - earlier.weight_kg) * 10) / 10 : null;
     const trend = weightTrend(weightLogs, date);
-    const weightLine = trend !== null ? weightWords(trend) : !latest ? '' : latest.date === date
-        ? (weightChange ? `${one(Math.abs(weightChange))} kg ${weightChange < 0 ? 'down' : 'up'} since ${format(parseISO(earlier.date), 'd MMM')}` : '')
-        : `Last weighed ${describeDay(latest.date).isYesterday ? 'yesterday' : format(parseISO(latest.date), 'd MMM')}`;
-    const minutes = day.burnLogs.reduce((t, l) => t + (Number(l.duration_mins) || 0), 0);
 
     // ── Advice
     const getFacts = () => adviceFacts({
@@ -250,96 +254,134 @@ const Calories = () => {
             <button type="button" className={`c-hero ${over && !calm && !targets ? 'is-over' : ''}`} onClick={() => setSheet({ name: 'budget' })}>
                 <span className="c-hero-top">
                     <span className="c-hero-num">{num(calm ? day.totalIntake : Math.abs(left))}</span>
-                    <span className="c-hero-label">{calm ? 'calories eaten' : over ? 'calories over' : label.isToday ? 'calories left' : 'calories under'}<small>of {num(limit)}</small></span>
+                    <span className="c-hero-label">{calm ? 'eaten' : over ? 'over' : label.isToday ? 'left' : 'under'}<small>of {num(limit)}</small></span>
                 </span>
                 {progress ? (
-                    <span className="c-segments" aria-hidden="true">
-                        {progress.meals.filter((m) => m.share > 0).map((m) => (
-                            <span key={m.id} style={{ flexGrow: m.share * 100 }}>
-                                <span style={{ width: `${Math.min(100, ((groups.find((g) => g.id === m.id)?.calories || 0) / m.target) * 100)}%` }} />
-                            </span>
-                        ))}
+                    <span className="c-seg-bar" aria-hidden="true">
+                        {progress.meals.filter((m) => m.share > 0).map((m) => {
+                            const eaten = groups.find((g) => g.id === m.id)?.calories || 0;
+                            return (
+                                <span key={m.id} className="c-seg-col" style={{ flexGrow: m.share * 100 }}>
+                                    <span className="c-seg-track">
+                                        <span className="c-seg-fill" style={{ width: `${Math.min(100, (eaten / m.target) * 100)}%` }} />
+                                    </span>
+                                    <span className={`c-seg-cap ${m.id === nextMeal ? 'is-now' : ''}`}>{MEAL_CAP[m.id] || m.id}</span>
+                                </span>
+                            );
+                        })}
                     </span>
                 ) : (
                     <span className={`c-meter ${over && !calm ? 'is-over' : ''}`}><span style={{ width: `${Math.min(100, (day.totalIntake / Math.max(1, limit)) * 100)}%` }} /></span>
                 )}
             </button>
-            <Note note={status} className="c-status" />
             {label.isToday && (
                 <button type="button" className="c-goal" onClick={() => setSheet({ name: 'settings', at: 'plan' })}>
-                    <span>{targets ? <>Goal: <b>{goalLabel(targets.goal)}</b></> : 'Cut, maintain or bulk?'}</span>
-                    <span>{targets ? 'Your plan' : 'Set a goal'}</span>
+                    <span>{targets ? <>Goal: <b>{goalLabel(targets.goal)}</b></> : 'Set a goal'}</span>
+                    <span>{targets ? 'Your plan' : 'Set up'}</span>
                 </button>
             )}
 
-            <button type="button" className="c-macros" onClick={() => setSheet({ name: 'nutrition' })}>
-                {[['Protein', day.totalProtein, targets?.protein], ['Carbs', day.totalCarbs], ['Fat', day.totalFat]].map(([name, g, of]) => (
-                    <span key={name}><b>{num(g)}{of ? <i> of {num(of)} g</i> : ' g'}</b><small>{name}</small></span>
-                ))}
+            <button type="button" className="c-band c-band-btn" onClick={() => setSheet({ name: 'nutrition' })} aria-label="Macros">
+                <span className="c-sec-title">Macros</span>
+                <span className="c-macros-band">
+                    {[
+                        ['Protein', day.totalProtein, targets?.protein, 'var(--m-pro)', day.totalProtein * 4],
+                        ['Carbs', day.totalCarbs, null, 'var(--m-carb)', day.totalCarbs * 4],
+                        ['Fat', day.totalFat, null, 'var(--m-fat)', day.totalFat * 9],
+                    ].map(([name, g, goalG, color, energy]) => {
+                        const pct = goalG
+                            ? Math.min(100, (g / Math.max(1, goalG)) * 100)
+                            : hasMacros ? Math.min(100, (energy / macroEnergy) * 100) : 0;
+                        return (
+                            <span key={name} className="c-macro-cell">
+                                <span className="c-macro-top">
+                                    <i className="c-macro-dot" style={{ background: color }} aria-hidden="true" />
+                                    <span>{name}</span>
+                                </span>
+                                <b>{num(g)}{goalG ? <i> / {num(goalG)} g</i> : ' g'}</b>
+                                <span className="c-macro-bar" aria-hidden="true">
+                                    <span style={{ width: `${pct}%`, background: color }} />
+                                </span>
+                            </span>
+                        );
+                    })}
+                </span>
             </button>
 
-            <ul className="c-list" aria-label="Meals">
-                {groups.map((g) => {
-                    const has = g.entries.length > 0;
-                    const plan = progress?.meals.find((m) => m.id === g.id && m.share > 0);
-                    return (
-                        <li key={g.id} className={`c-row ${has || g.id === nextMeal ? '' : 'is-quiet'}`}>
-                            <button type="button" className="c-row-main" onClick={() => (has ? setSheet({ name: 'meal', meal: g.id }) : openAdd(g.id))}>
-                                <span className="c-row-text">
-                                    <span className="c-row-title">{g.label}</span>
-                                    {has && <span className="c-row-sub">{mealLine(g.entries)}</span>}
-                                    {plan?.coming && <span className={`c-row-sub ${g.id === nextMeal ? 'is-next' : ''}`}>Aim for about {num(plan.aim)}</span>}
-                                </span>
-                                {has && (
-                                    <span className="c-row-value">
-                                        {plan?.onTarget && <Check size={16} strokeWidth={2.6} role="img" aria-label="On target" />}
-                                        {num(g.calories)}
-                                        {plan && <small>of {num(plan.target)}</small>}
+            <section className="c-band" aria-label="Meals">
+                <h2 className="c-sec-title">Meals</h2>
+                <ul className="c-list">
+                    {groups.map((g) => {
+                        const has = g.entries.length > 0;
+                        const plan = progress?.meals.find((m) => m.id === g.id && m.share > 0);
+                        const pe = g.protein * 4;
+                        const ce = g.carbs * 4;
+                        const fe = g.fat * 9;
+                        const mTotal = pe + ce + fe;
+                        return (
+                            <li key={g.id} className={`c-row ${has || g.id === nextMeal ? '' : 'is-quiet'}`}>
+                                <button type="button" className="c-row-main" onClick={() => (has ? setSheet({ name: 'meal', meal: g.id }) : openAdd(g.id))}>
+                                    <span className="c-row-text">
+                                        <span className="c-row-title">{g.label}</span>
+                                        {has && mTotal > 0 && (
+                                            <span className="c-meal-ribbon" aria-hidden="true">
+                                                <span style={{ width: `${(pe / mTotal) * 100}%`, background: 'var(--m-pro)' }} />
+                                                <span style={{ width: `${(ce / mTotal) * 100}%`, background: 'var(--m-carb)' }} />
+                                                <span style={{ width: `${(fe / mTotal) * 100}%`, background: 'var(--m-fat)' }} />
+                                            </span>
+                                        )}
+                                        {!has && plan?.coming && g.id === nextMeal && (
+                                            <span className="c-row-sub is-next">About {num(plan.aim)}</span>
+                                        )}
                                     </span>
-                                )}
-                            </button>
-                            <button type="button" className={`c-plus ${g.id === nextMeal ? 'is-now' : ''}`} onClick={() => openAdd(g.id)} aria-label={`Add to ${g.label}`}>
-                                <span><Plus size={18} /></span>
-                            </button>
-                        </li>
-                    );
-                })}
-            </ul>
+                                    {has && (
+                                        <span className="c-row-value">{num(g.calories)}</span>
+                                    )}
+                                </button>
+                                <button type="button" className={`c-plus ${g.id === nextMeal ? 'is-now' : ''}`} onClick={() => openAdd(g.id)} aria-label={`Add to ${g.label}`}>
+                                    <span><Plus size={18} /></span>
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </section>
 
-            <ul className="c-list" aria-label="Water, exercise and weight">
-                <li className="c-row">
-                    <button type="button" className="c-row-main" onClick={() => setSheet({ name: 'water' })}>
-                        <span className="c-row-text">
-                            <span className="c-row-title">Water</span>
-                            <span className="c-meter is-row" aria-hidden="true"><span style={{ width: `${Math.min(100, (day.totalWaterMl / day.waterGoalMl) * 100)}%` }} /></span>
-                        </span>
-                        <span className="c-row-value">{litres(day.totalWaterMl)}<small>of {litres(day.waterGoalMl)}</small></span>
-                    </button>
-                    <button type="button" className="c-pill" onClick={() => cal.addWater(250, date)} aria-label="Add 250 ml of water"><span>+ 250 ml</span></button>
-                </li>
-                <li className="c-row">
-                    <button type="button" className="c-row-main" onClick={() => setSheet({ name: 'exercise' })}>
-                        <span className="c-row-text">
-                            <span className="c-row-title">Exercise</span>
-                            {day.burnLogs.length > 0 && <span className="c-row-sub">{[...new Set(day.burnLogs.map((l) => l.name))].join(', ')}{minutes ? `, ${minutes} min` : ''}</span>}
-                        </span>
-                        {targets
-                            ? <span className="c-row-value">{trained}<small>of {targets.workouts} workouts</small></span>
-                            : day.burnLogs.length > 0 && <span className="c-row-value">{num(day.exerciseBurn)}</span>}
-                    </button>
-                    <button type="button" className="c-plus" onClick={() => setSheet({ name: 'exercise', adding: true })} aria-label="Add exercise"><span><Plus size={18} /></span></button>
-                </li>
-                <li className="c-row">
-                    <button type="button" className="c-row-main" onClick={() => setSheet({ name: 'weight' })}>
-                        <span className="c-row-text">
-                            <span className="c-row-title">Weight</span>
-                            {weightLine && <span className="c-row-sub">{weightLine}</span>}
-                        </span>
-                        {latest && <span className="c-row-value">{one(latest.weight_kg)} kg</span>}
-                    </button>
-                    <button type="button" className="c-plus" onClick={() => setSheet({ name: 'weight' })} aria-label="Log weight"><span><Plus size={18} /></span></button>
-                </li>
-            </ul>
+            <section className="c-band" aria-label="Daily">
+                <h2 className="c-sec-title">Daily</h2>
+                <ul className="c-list">
+                    <li className="c-row">
+                        <button type="button" className="c-row-main" onClick={() => setSheet({ name: 'water' })}>
+                            <span className="c-row-text">
+                                <span className="c-row-title">Water</span>
+                                <span className="c-meter is-row" aria-hidden="true"><span style={{ width: `${Math.min(100, (day.totalWaterMl / day.waterGoalMl) * 100)}%` }} /></span>
+                            </span>
+                            <span className="c-row-value">{litres(day.totalWaterMl)}</span>
+                        </button>
+                        <button type="button" className="c-pill" onClick={() => cal.addWater(250, date)} aria-label="Add 250 ml of water"><span>+ 250 ml</span></button>
+                    </li>
+                    <li className="c-row">
+                        <button type="button" className="c-row-main" onClick={() => setSheet({ name: 'exercise' })}>
+                            <span className="c-row-text">
+                                <span className="c-row-title">Exercise</span>
+                            </span>
+                            {targets
+                                ? <span className="c-row-value">{trained} / {targets.workouts}</span>
+                                : day.burnLogs.length > 0 && <span className="c-row-value">{num(day.exerciseBurn)}</span>}
+                        </button>
+                        <button type="button" className="c-plus" onClick={() => setSheet({ name: 'exercise', adding: true })} aria-label="Add exercise"><span><Plus size={18} /></span></button>
+                    </li>
+                    <li className="c-row">
+                        <button type="button" className="c-row-main" onClick={() => setSheet({ name: 'weight' })}>
+                            <span className="c-row-text">
+                                <span className="c-row-title">Weight</span>
+                            </span>
+                            {latest && <span className="c-row-value">{one(latest.weight_kg)} kg</span>}
+                        </button>
+                        <button type="button" className="c-plus" onClick={() => setSheet({ name: 'weight' })} aria-label="Log weight"><span><Plus size={18} /></span></button>
+                    </li>
+                </ul>
+            </section>
 
             {label.isToday && (
                 <button type="button" className="c-ask" onClick={() => openAdvice(when === 'evening' ? 'day' : 'now')} disabled={cal.loadingLogs}>
