@@ -1220,6 +1220,7 @@ Return strictly valid JSON with NO markdown and NO commentary:
 }
 
 Rules:
+- List each food only once. Never repeat the same food even if it appears in multiple bowls, plates, or spots; combine it into one entry with the total weight and count (the user can adjust the weight later).
 - Use common, searchable food names (e.g. "Boiled egg", "Cooked white rice", "Cucumber slices", "Chicken curry", "Dal", "Roti").
 - Estimate realistic cooked weight in grams (or ml for drinks) using visual plate size and cues.
 - Only set count and unit when clearly countable (e.g. 1 egg, 2 roti, 3 idli); otherwise use null.
@@ -1252,7 +1253,7 @@ Rules:
     const parsed = extractJsonObject(content);
     const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
 
-    return rawItems
+    const mapped = rawItems
         .slice(0, 12)
         .map((it, idx) => {
             const name = cleanCopy(it?.name);
@@ -1282,6 +1283,30 @@ Rules:
             };
         })
         .filter(Boolean);
+
+    // Defensively combine duplicate names if the model still repeats an item
+    const byName = new Map();
+    for (const item of mapped) {
+        const key = item.name.toLowerCase();
+        const existing = byName.get(key);
+        if (!existing) {
+            byName.set(key, { ...item });
+            continue;
+        }
+        existing.grams = Math.min(2000, existing.grams + item.grams);
+        if (existing.count !== null && item.count !== null && existing.unit === item.unit) {
+            existing.count = Math.round((existing.count + item.count) * 2) / 2;
+        } else if (existing.count !== null || item.count !== null) {
+            existing.count = null;
+            existing.unit = null;
+        }
+        if (existing.x === null && item.x !== null) {
+            existing.x = item.x;
+            existing.y = item.y;
+        }
+    }
+
+    return Array.from(byName.values());
 }
 
 /**
