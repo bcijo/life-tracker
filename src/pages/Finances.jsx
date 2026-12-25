@@ -15,6 +15,7 @@ import useBudgets from '../hooks/useBudgets';
 import useSupabaseData from '../hooks/useSupabaseData';
 import useFinanceData from '../hooks/useFinanceData';
 import FinanceTrends from '../components/finances/FinanceTrends';
+import FinanceHeader from '../components/finances/FinanceHeader';
 import {
     BudgetBreakdownSheet,
     BudgetFormSheet,
@@ -33,7 +34,9 @@ import {
     getMonthMeta,
     groupActivityRows,
     parseSplitDescription,
+    resolveFinanceColor,
     shiftMonthKey,
+    toCategoryHex,
     toLocalDateStr,
     txMatchesBudget,
 } from '../lib/finances';
@@ -67,7 +70,6 @@ const Finances = () => {
     const [monthKey, setMonthKey] = useState(currentMonthKey);
     const [prefs, setPrefs] = useState(readPrefs);
     const [expandedMonths, setExpandedMonths] = useState({});
-    const [scrolled, setScrolled] = useState(false);
 
     // Active sheet: null | { name: 'search' | 'breakdown' | 'budgetForm' | 'recurring' | 'expense' | 'settings', id?, expense?, budget? }
     const [sheet, setSheet] = useState(null);
@@ -124,20 +126,6 @@ const Finances = () => {
         window.scrollTo(0, 0);
     }, [isTrends]);
 
-    useEffect(() => {
-        const scroller = document.querySelector('.main-content-area');
-        const onScroll = () => {
-            const top = Math.max(window.scrollY || 0, scroller?.scrollTop || 0);
-            setScrolled(top > 16);
-        };
-        window.addEventListener('scroll', onScroll, { passive: true });
-        scroller?.addEventListener('scroll', onScroll, { passive: true });
-        return () => {
-            window.removeEventListener('scroll', onScroll);
-            scroller?.removeEventListener('scroll', onScroll);
-        };
-    }, []);
-
     const updatePrefs = (patch) => setPrefs((p) => ({ ...p, ...patch }));
     const closeSheet = () => setSheet(null);
 
@@ -177,7 +165,7 @@ const Finances = () => {
     // Category CRUD wrappers
     const handleAddCategory = useCallback(async (name, color) => {
         const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || name.toLowerCase();
-        return addCard(name, color || FINANCE_PALETTE[0], [slug], 'wallet', null);
+        return addCard(name, toCategoryHex(color || FINANCE_PALETTE[0]), [slug], 'wallet', null);
     }, [addCard]);
 
     const handleDeleteCategory = useCallback(async (catId) => {
@@ -300,7 +288,7 @@ const Finances = () => {
         return (
             <li key={tx.id} className="f-row">
                 <button type="button" className="f-row-btn" onClick={() => openEditExpense(tx)}>
-                    <i className="f-dot" style={{ background: cat?.color || '#94a3b8' }} />
+                    <i className="f-dot" style={{ background: resolveFinanceColor(cat?.color, null) }} />
                     <span className="f-row-main">
                         <span className="f-row-title" style={{ fontWeight: 500, fontSize: 15 }}>
                             {cleanDesc || tx.description}
@@ -317,8 +305,8 @@ const Finances = () => {
 
     return (
         <div className="f-page f-fade-in">
-            {/* Sticky Quiet Top Bar — + Add stays cleanly pinned at the top right */}
-            <header className={`f-top ${scrolled ? 'is-scrolled' : ''}`}>
+            {/* Normal flow at top (never covers hero), pins cleanly under mobile header when scrolled */}
+            <FinanceHeader>
                 <label className="f-month" aria-label="Choose month">
                     <h1>{meta.label}</h1>
                     <ChevronDown size={17} />
@@ -377,7 +365,7 @@ const Finances = () => {
                 <button type="button" className="f-icon is-add" onClick={openAddExpense} aria-label="Add expense" title="Add expense">
                     <Plus size={20} />
                 </button>
-            </header>
+            </FinanceHeader>
 
             {isNewcomer ? (
                 <>
@@ -537,7 +525,7 @@ const Finances = () => {
                                     const rem = limit - spent;
                                     const over = limit > 0 && rem < 0;
                                     const pct = limit > 0 ? Math.min(100, (spent / limit) * 100) : 0;
-                                    const color = b.color || FINANCE_PALETTE[idx % FINANCE_PALETTE.length];
+                                    const color = resolveFinanceColor(b.color, idx);
                                     const linkedNames = (b.category_ids || [])
                                         .map((cid) => categories.find((c) => c.id === cid)?.name?.split(' ')[0])
                                         .filter(Boolean)
@@ -740,7 +728,7 @@ const Finances = () => {
                 onChangeThreshold={(val) => updatePrefs({ outlierThreshold: val })}
                 onToggleHideAmounts={() => updatePrefs({ hideAmounts: !prefs.hideAmounts })}
                 onAddCategory={handleAddCategory}
-                onUpdateCategory={(id, updates) => updateCard(id, updates)}
+                onUpdateCategory={(id, updates) => updateCard(id, updates.color ? { ...updates, color: toCategoryHex(updates.color) } : updates)}
                 onDeleteCategory={handleDeleteCategory}
                 onAddSubcategory={addSubcategory}
                 onDeleteSubcategory={removeSubcategory}

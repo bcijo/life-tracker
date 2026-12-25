@@ -11,6 +11,7 @@ import {
     getMonthMeta,
     isRecurringTransaction,
     parseSplitDescription,
+    resolveFinanceColor,
     sanitizeDecimal,
     sanitizeInt,
     toLocalDateStr,
@@ -27,22 +28,29 @@ const SheetHead = ({ title, onBack }) => (
     </div>
 );
 
-const SwatchRow = ({ value, onChange, small = false }) => (
-    <div className="f-swatches" role="radiogroup" aria-label="Color">
-        {FINANCE_PALETTE.map((hex) => (
-            <button
-                key={hex}
-                type="button"
-                role="radio"
-                aria-checked={value === hex}
-                aria-label={`Color ${hex}`}
-                className={`f-swatch ${small ? 'is-sm' : ''} ${value === hex ? 'is-on' : ''}`}
-                style={{ background: hex }}
-                onClick={() => onChange(hex)}
-            />
-        ))}
-    </div>
-);
+const SwatchRow = ({ value, onChange, small = false }) => {
+    const resolvedVal = resolveFinanceColor(value);
+    return (
+        <div className="f-swatches" role="radiogroup" aria-label="Color">
+            {FINANCE_PALETTE.map((key) => {
+                const bg = resolveFinanceColor(key);
+                const on = value === key || resolvedVal === bg;
+                return (
+                    <button
+                        key={key}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        aria-label={`Color ${key}`}
+                        className={`f-swatch ${small ? 'is-sm' : ''} ${on ? 'is-on' : ''}`}
+                        style={{ background: bg }}
+                        onClick={() => onChange(key)}
+                    />
+                );
+            })}
+        </div>
+    );
+};
 
 /** Global all-history search across ANY month and ANY day (queries Supabase only on demand). */
 export const SearchExpensesSheet = ({
@@ -240,7 +248,7 @@ export const SearchExpensesSheet = ({
                                     return (
                                         <li key={tx.id} className="f-row">
                                             <button type="button" className="f-row-btn" onClick={() => onEditExpense(tx)}>
-                                                <i className="f-dot" style={{ background: cat?.color || '#94a3b8' }} />
+                                                <i className="f-dot" style={{ background: resolveFinanceColor(cat?.color, null) }} />
                                                 <span className="f-row-main">
                                                     <span className="f-row-title" style={{ fontWeight: 500, fontSize: 15 }}>{cleanDesc || tx.description}</span>
                                                     <span className="f-row-sub">{parts.join(' · ')}</span>
@@ -1146,7 +1154,7 @@ export const SettingsSheet = ({
                                             className="f-row-btn"
                                             onClick={() => setEditingCatId(c.id)}
                                         >
-                                            <i className="f-dot" style={{ background: c.color || FINANCE_PALETTE[0], width: 10, height: 10 }} />
+                                            <i className="f-dot" style={{ background: resolveFinanceColor(c.color, categories.indexOf(c)), width: 10, height: 10 }} />
                                             <span className="f-row-main">
                                                 <span className="f-row-title" style={{ fontSize: 15, fontWeight: 500 }}>{c.name}</span>
                                             </span>
