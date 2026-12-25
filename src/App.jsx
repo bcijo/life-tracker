@@ -19,6 +19,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Todos = lazy(() => import('./pages/Todos'))
 const Habits = lazy(() => import('./pages/Habits'))
 const Finances = lazy(() => import('./pages/Finances'))
+const Shopping = lazy(() => import('./pages/Shopping'))
 const Calories = lazy(() => import('./pages/Calories'))
 const BillSplitter = lazy(() => import('./pages/BillSplitter'))
 const Friends = lazy(() => import('./pages/Friends'))
@@ -65,7 +66,8 @@ function App() {
                                 <Route path="feedback" element={<Feedback />} />
                                 <Route path="guide" element={<UserGuide />} />
                                 <Route path="user-guide" element={<Navigate to="/guide" replace />} />
-                                <Route path="shopping" element={<Navigate to="/finances/shopping" replace />} />
+                                <Route path="shopping" element={<Shopping />} />
+                                <Route path="finances/shopping" element={<Navigate to="/shopping" replace />} />
                                 <Route path="expenses" element={<Navigate to="/finances" replace />} />
                                 <Route path="bank-accounts" element={<Navigate to="/finances" replace />} />
                             </Route>

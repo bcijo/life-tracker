@@ -32,13 +32,14 @@ export default function useBudgets() {
         localStorage.setItem('life_tracker_budgets', JSON.stringify(newBudgets));
     };
 
-    const addBudget = (name, amount, categoryIds = [], accountId = null) => {
+    const addBudget = (name, amount, categoryIds = [], accountId = null, color = null) => {
         const newBudget = {
             id: Date.now().toString(),
             name,
             amount: parseFloat(amount),
             category_ids: categoryIds,
             account_id: accountId,
+            color: color || null,
             created_at: new Date().toISOString()
         };
         saveBudgets([...budgets, newBudget]);
@@ -55,5 +56,9 @@ export default function useBudgets() {
         saveBudgets(newBudgets);
     };
 
-    return { budgets, addBudget, updateBudget, deleteBudget };
+    const replaceBudgets = (nextBudgets) => {
+        saveBudgets(nextBudgets);
+    };
+
+    return { budgets, addBudget, updateBudget, deleteBudget, replaceBudgets };
 }
