@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import FinanceHeader from './FinanceHeader';
 import {
     buildRecentMonthKeys,
     computePeriodInsights,
     fmtINR,
     formatShortDate,
     getMonthMeta,
+    resolveFinanceColor,
     shiftMonthKey,
     toLocalDateStr,
 } from '../../lib/finances';
@@ -184,14 +186,14 @@ const FinanceTrends = ({
 
     return (
         <div className="f-page f-fade-in">
-            <header className="f-top">
+            <FinanceHeader>
                 <button type="button" className="f-icon" style={{ marginLeft: -6 }} onClick={onBack} aria-label="Back to Finances">
                     <ChevronLeft size={21} />
                 </button>
                 <h1 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700, letterSpacing: '-0.015em' }}>
                     Trends
                 </h1>
-            </header>
+            </FinanceHeader>
 
             <div className="f-tabs" role="tablist" aria-label="Trends range">
                 <button
@@ -337,7 +339,7 @@ const FinanceTrends = ({
 
                                     return (
                                         <li key={c.id} className="f-row" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0' }}>
-                                            <i className="f-dot" style={{ background: c.color }} />
+                                            <i className="f-dot" style={{ background: resolveFinanceColor(c.color, view.insights.byCat.indexOf(c)) }} />
                                             <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                 {c.name}
                                             </span>

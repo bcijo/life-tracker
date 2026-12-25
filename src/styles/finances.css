@@ -13,13 +13,19 @@
     --f-good: #2f7a56;
     --f-danger: #b83227;
     --f-tint: rgba(90, 103, 216, 0.10);
-    --f-track: rgba(15, 23, 42, 0.08);
+    --f-track: rgba(15, 23, 42, 0.09);
     --f-bar-dim: rgba(90, 103, 216, 0.25);
     --f-band-bg: rgba(255, 255, 255, 0.72);
     --f-band-border: rgba(15, 23, 42, 0.09);
     --f-band-radius: 18px;
-    --f-header-bg: rgba(248, 250, 253, 0.92);
+    --f-header-bg: rgba(250, 245, 239, 0.94);
     --f-input-bg: rgba(15, 23, 42, 0.03);
+    --f-cat-1: #5a67d8;
+    --f-cat-2: #2b8a78;
+    --f-cat-3: #c27803;
+    --f-cat-4: #3182ce;
+    --f-cat-5: #b83280;
+    --f-cat-6: #c2571a;
 }
 
 .theme-dark {
@@ -30,14 +36,20 @@
     --f-warn-text: #eba064;
     --f-good: #68d391;
     --f-danger: #f58a8a;
-    --f-tint: rgba(159, 122, 234, 0.15);
-    --f-track: rgba(255, 255, 255, 0.09);
-    --f-bar-dim: rgba(132, 97, 221, 0.30);
+    --f-tint: rgba(159, 122, 234, 0.18);
+    --f-track: rgba(255, 255, 255, 0.10);
+    --f-bar-dim: rgba(132, 97, 221, 0.32);
     --f-band-bg: rgba(255, 255, 255, 0.055);
     --f-band-border: rgba(255, 255, 255, 0.09);
     --f-band-radius: 18px;
-    --f-header-bg: rgba(18, 21, 34, 0.90);
+    --f-header-bg: rgba(13, 14, 28, 0.94);
     --f-input-bg: rgba(255, 255, 255, 0.05);
+    --f-cat-1: #9f7aea;
+    --f-cat-2: #4fd1c5;
+    --f-cat-3: #ecc94b;
+    --f-cat-4: #63b3ed;
+    --f-cat-5: #f687b3;
+    --f-cat-6: #ed8936;
 }
 
 .theme-ocean {
@@ -48,14 +60,20 @@
     --f-warn-text: #f09c85;
     --f-good: #64ffda;
     --f-danger: #ff7e7e;
-    --f-tint: rgba(100, 255, 218, 0.10);
-    --f-track: rgba(204, 214, 246, 0.11);
-    --f-bar-dim: rgba(35, 165, 141, 0.28);
+    --f-tint: rgba(100, 255, 218, 0.12);
+    --f-track: rgba(204, 214, 246, 0.12);
+    --f-bar-dim: rgba(35, 165, 141, 0.30);
     --f-band-bg: rgba(255, 255, 255, 0.045);
     --f-band-border: rgba(100, 255, 218, 0.12);
     --f-band-radius: 18px;
-    --f-header-bg: rgba(10, 24, 46, 0.90);
+    --f-header-bg: rgba(10, 24, 46, 0.94);
     --f-input-bg: rgba(255, 255, 255, 0.05);
+    --f-cat-1: #64ffda;
+    --f-cat-2: #5ea8ff;
+    --f-cat-3: #f6ad55;
+    --f-cat-4: #4fd1c5;
+    --f-cat-5: #b794f4;
+    --f-cat-6: #e07a5f;
 }
 
 html.theme-zen {
@@ -72,8 +90,14 @@ html.theme-zen {
     --f-band-bg: rgba(252, 249, 241, 0.84);
     --f-band-border: rgba(58, 46, 34, 0.14);
     --f-band-radius: 12px;
-    --f-header-bg: rgba(244, 238, 225, 0.95);
+    --f-header-bg: rgba(244, 238, 225, 0.96);
     --f-input-bg: rgba(255, 253, 247, 0.85);
+    --f-cat-1: #3b566f;
+    --f-cat-2: #5d7a4a;
+    --f-cat-3: #a8741f;
+    --f-cat-4: #4c8782;
+    --f-cat-5: #96536c;
+    --f-cat-6: #bd5f2b;
 }
 
 .theme-dark .f-page, .theme-dark .f-sheet,
@@ -84,7 +108,7 @@ html.theme-zen {
 .f-page {
     max-width: 560px;
     margin: 0 auto;
-    padding: 0 4px 16px;
+    padding: 0 4px 28px;
     color: var(--text-primary);
     font-variant-numeric: lining-nums tabular-nums;
 }
@@ -101,39 +125,39 @@ html.theme-zen {
     border-radius: 10px;
 }
 
-/* Sticky quiet top bar (stays pinned while scrolling; clears mobile header < 768px) */
+/* Normal flow at scroll=0 (so it can never cover the hero), fixed cleanly right under
+   .mobile-header (or viewport top on desktop) only after scrolling past it. */
+.f-top-slot {
+    position: relative;
+    min-height: 48px;
+}
+
 .f-top {
-    position: sticky;
-    top: 0;
-    z-index: 40;
+    position: relative;
     display: flex;
     align-items: center;
     gap: 2px;
-    min-height: 52px;
-    margin: 0 -8px;
-    padding: 4px 8px;
-    background: var(--f-header-bg);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    min-height: 48px;
+    padding: 2px 0;
+    background: transparent;
     border-bottom: 1px solid transparent;
-    border-radius: 0 0 12px 12px;
-    transition: border-color 0.2s ease;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
-html.theme-zen .f-top {
+.f-top.is-pinned {
+    position: fixed;
+    z-index: 85;
+    padding: 6px 12px;
+    box-sizing: border-box;
+    background: var(--f-header-bg);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom-color: var(--border-subtle);
+}
+
+html.theme-zen .f-top.is-pinned {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-}
-
-@media (max-width: 767px) {
-    .f-top {
-        top: calc(56px + env(safe-area-inset-top, 0px));
-        z-index: 80;
-    }
-}
-
-.f-top.is-scrolled {
-    border-bottom-color: var(--border-subtle);
 }
 
 .f-month {
@@ -993,8 +1017,8 @@ html.theme-zen .f-top {
 }
 
 @keyframes fFadeIn {
-    from { opacity: 0; transform: translateY(5px); }
-    to { opacity: 1; transform: none; }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
