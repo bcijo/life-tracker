@@ -1,0 +1,1005 @@
+/* ------------------------------------------------------------
+   Finances page. Follows DESIGN.md: calm single column (560px),
+   Soft bands across all themes, tabular serif figures, one
+   primary accent, no numeric spinners or blinking autofocus.
+   ------------------------------------------------------------ */
+:root,
+.theme-light {
+    --f-fill: #5a67d8;
+    --f-on-fill: #ffffff;
+    --f-link: #4350bd;
+    --f-over: #c2571a;
+    --f-warn-text: #a64610;
+    --f-good: #2f7a56;
+    --f-danger: #b83227;
+    --f-tint: rgba(90, 103, 216, 0.10);
+    --f-track: rgba(15, 23, 42, 0.08);
+    --f-bar-dim: rgba(90, 103, 216, 0.25);
+    --f-band-bg: rgba(255, 255, 255, 0.72);
+    --f-band-border: rgba(15, 23, 42, 0.09);
+    --f-band-radius: 18px;
+    --f-header-bg: rgba(248, 250, 253, 0.92);
+    --f-input-bg: rgba(15, 23, 42, 0.03);
+}
+
+.theme-dark {
+    --f-fill: #8461dd;
+    --f-on-fill: #ffffff;
+    --f-link: #c4b0f7;
+    --f-over: #d9772b;
+    --f-warn-text: #eba064;
+    --f-good: #68d391;
+    --f-danger: #f58a8a;
+    --f-tint: rgba(159, 122, 234, 0.15);
+    --f-track: rgba(255, 255, 255, 0.09);
+    --f-bar-dim: rgba(132, 97, 221, 0.30);
+    --f-band-bg: rgba(255, 255, 255, 0.055);
+    --f-band-border: rgba(255, 255, 255, 0.09);
+    --f-band-radius: 18px;
+    --f-header-bg: rgba(18, 21, 34, 0.90);
+    --f-input-bg: rgba(255, 255, 255, 0.05);
+}
+
+.theme-ocean {
+    --f-fill: #23a58d;
+    --f-on-fill: #04201c;
+    --f-link: #64ffda;
+    --f-over: #e07a5f;
+    --f-warn-text: #f09c85;
+    --f-good: #64ffda;
+    --f-danger: #ff7e7e;
+    --f-tint: rgba(100, 255, 218, 0.10);
+    --f-track: rgba(204, 214, 246, 0.11);
+    --f-bar-dim: rgba(35, 165, 141, 0.28);
+    --f-band-bg: rgba(255, 255, 255, 0.045);
+    --f-band-border: rgba(100, 255, 218, 0.12);
+    --f-band-radius: 18px;
+    --f-header-bg: rgba(10, 24, 46, 0.90);
+    --f-input-bg: rgba(255, 255, 255, 0.05);
+}
+
+html.theme-zen {
+    --f-fill: var(--zen-indigo);
+    --f-on-fill: #fbf7ee;
+    --f-link: var(--zen-indigo);
+    --f-over: var(--zen-persimmon);
+    --f-warn-text: #9d4316;
+    --f-good: var(--zen-moss);
+    --f-danger: var(--zen-vermilion);
+    --f-tint: rgba(59, 86, 111, 0.09);
+    --f-track: rgba(58, 46, 34, 0.10);
+    --f-bar-dim: rgba(59, 86, 111, 0.26);
+    --f-band-bg: rgba(252, 249, 241, 0.84);
+    --f-band-border: rgba(58, 46, 34, 0.14);
+    --f-band-radius: 12px;
+    --f-header-bg: rgba(244, 238, 225, 0.95);
+    --f-input-bg: rgba(255, 253, 247, 0.85);
+}
+
+.theme-dark .f-page, .theme-dark .f-sheet,
+.theme-ocean .f-page, .theme-ocean .f-sheet {
+    color-scheme: dark;
+}
+
+.f-page {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 0 4px 16px;
+    color: var(--text-primary);
+    font-variant-numeric: lining-nums tabular-nums;
+}
+
+.f-page button, .f-sheet button {
+    font: inherit;
+    color: inherit;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.f-page button:focus-visible, .f-sheet button:focus-visible {
+    outline: 2px solid var(--f-link);
+    outline-offset: 2px;
+    border-radius: 10px;
+}
+
+/* Sticky quiet top bar (stays pinned while scrolling; clears mobile header < 768px) */
+.f-top {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 52px;
+    margin: 0 -8px;
+    padding: 4px 8px;
+    background: var(--f-header-bg);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid transparent;
+    border-radius: 0 0 12px 12px;
+    transition: border-color 0.2s ease;
+}
+
+html.theme-zen .f-top {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+@media (max-width: 767px) {
+    .f-top {
+        top: calc(56px + env(safe-area-inset-top, 0px));
+        z-index: 80;
+    }
+}
+
+.f-top.is-scrolled {
+    border-bottom-color: var(--border-subtle);
+}
+
+.f-month {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    padding-right: 4px;
+    cursor: pointer;
+}
+
+.f-month h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
+}
+
+.f-month svg {
+    color: var(--text-secondary);
+    flex-shrink: 0;
+}
+
+.f-month select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.f-month:focus-within {
+    outline: 2px solid var(--f-link);
+    outline-offset: 2px;
+    border-radius: 10px;
+}
+
+.f-month:has(select:focus:not(:focus-visible)) {
+    outline: none;
+}
+
+.f-top-space {
+    flex: 1;
+}
+
+.f-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    border-radius: 999px;
+    color: var(--text-secondary) !important;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.f-icon:disabled {
+    opacity: 0.25;
+    cursor: default;
+}
+
+.f-icon:hover:not(:disabled),
+.f-icon:active:not(:disabled) {
+    background: var(--f-tint);
+    color: var(--text-primary) !important;
+}
+
+.f-icon.is-step {
+    width: 30px;
+    height: 34px;
+}
+
+.f-icon.is-add {
+    background: var(--f-tint);
+    color: var(--f-link) !important;
+    margin-left: 2px;
+}
+
+@media (max-width: 400px) {
+    .f-top { gap: 1px; }
+    .f-icon { width: 34px; height: 34px; }
+    .f-icon.is-step { width: 28px; }
+    .f-month h1 { font-size: 22px; }
+}
+
+@media (max-width: 350px) {
+    .f-icon { width: 32px; height: 32px; }
+    .f-month h1 { font-size: 20px; }
+}
+
+.f-back-link {
+    display: inline-block;
+    margin: 4px 0 2px;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--f-link) !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    cursor: pointer;
+}
+
+/* Hero & 3-column summary strip */
+.f-hero {
+    display: block;
+    width: 100%;
+    margin: 12px 0 0;
+    padding: 0;
+    background: none;
+    border: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.f-hero-top {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.f-hero-num {
+    font-family: var(--font-display);
+    font-size: clamp(48px, 15vw, 72px);
+    line-height: 0.9;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    font-variant-numeric: lining-nums tabular-nums;
+    color: var(--text-primary);
+}
+
+.f-hero.is-over .f-hero-num {
+    color: var(--f-over);
+}
+
+.f-hero-label {
+    min-width: 0;
+    padding-bottom: 4px;
+    font-size: 17px;
+    line-height: 1.25;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.f-hero-label small {
+    display: block;
+    margin-top: 2px;
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--text-secondary);
+}
+
+.f-meter {
+    position: relative;
+    display: block;
+    height: 6px;
+    margin-top: 16px;
+    border-radius: 999px;
+    background: var(--f-track);
+}
+
+.f-meter > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--f-fill);
+    transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.25s ease;
+}
+
+.f-meter.is-over > span {
+    background: var(--f-over);
+}
+
+.f-pace-tick {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--text-primary);
+    opacity: 0.52;
+    pointer-events: none;
+}
+
+.f-status {
+    margin: 12px 0 0;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+}
+
+.f-status.is-good {
+    color: var(--f-link);
+}
+
+.f-status.is-over {
+    color: var(--f-warn-text);
+}
+
+.f-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    width: 100%;
+    margin-top: 2px;
+    padding: 14px 0;
+    background: none;
+    border: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.f-stats b {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--text-primary);
+    font-variant-numeric: lining-nums tabular-nums;
+}
+
+.f-stats b.is-over {
+    color: var(--f-warn-text);
+}
+
+.f-stats small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+}
+
+.f-outlier-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+}
+
+.f-link-inline {
+    background: none;
+    border: none;
+    padding: 2px 0;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    color: var(--f-link) !important;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+/* Soft Bands (canonical surface rule from DESIGN.md) */
+.f-band {
+    margin-top: 12px;
+    padding: 15px 15px 12px;
+    border-radius: var(--f-band-radius);
+    background: var(--f-band-bg);
+    border: 1px solid var(--f-band-border);
+}
+
+.f-band-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.f-sec-title {
+    margin: 0;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.f-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.f-row {
+    border-top: 1px solid var(--border-subtle);
+}
+
+.f-list > .f-row:first-child {
+    border-top: none;
+}
+
+.f-row-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 0;
+    background: none;
+    border: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.f-row-btn:active {
+    opacity: 0.78;
+}
+
+.f-row-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.f-row-title-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.f-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.f-row-title {
+    display: block;
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.f-row-title.is-soft {
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.f-row-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.f-row-bar {
+    display: block;
+    height: 4px;
+    max-width: 190px;
+    margin-top: 8px;
+    border-radius: 999px;
+    background: var(--f-track);
+    overflow: hidden;
+}
+
+.f-row-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.f-row-end {
+    flex-shrink: 0;
+    text-align: right;
+    font-variant-numeric: lining-nums tabular-nums;
+}
+
+.f-row-end b {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.f-row-end b.is-over {
+    color: var(--f-warn-text);
+}
+
+.f-row-end small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.f-row-end-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-secondary);
+    font-size: 14.5px;
+    font-weight: 500;
+    flex-shrink: 0;
+}
+
+.f-group-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 8px 0 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.f-activity-footer {
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.f-activity-hide {
+    background: none;
+    border: none;
+    width: 100%;
+    padding: 6px;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: var(--text-muted) !important;
+    cursor: pointer;
+}
+
+.f-blur {
+    filter: blur(8px);
+    user-select: none;
+}
+
+/* Calm buttons */
+.f-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 46px;
+    padding: 0 20px;
+    border: none;
+    border-radius: 13px;
+    background: var(--f-fill);
+    color: var(--f-on-fill) !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+.f-btn:disabled {
+    opacity: 0.42;
+    cursor: default;
+}
+
+.f-btn.is-wide { width: 100%; }
+
+.f-btn.is-soft {
+    min-height: 42px;
+    background: var(--f-tint);
+    color: var(--f-link) !important;
+    font-size: 14px !important;
+}
+
+.f-btn.is-outline {
+    background: transparent;
+    border: 1px solid var(--surface-input-border);
+    color: var(--text-primary) !important;
+    font-weight: 600 !important;
+}
+
+.f-btn.is-danger {
+    background: transparent;
+    border: 1px solid var(--f-danger);
+    color: var(--f-danger) !important;
+}
+
+/* Sheets */
+.f-sheet {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    color: var(--text-primary);
+    font-variant-numeric: lining-nums tabular-nums;
+}
+
+.f-sheet-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 40px;
+    margin: 0 40px 12px 0;
+    flex-shrink: 0;
+}
+
+.f-sheet-head h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.f-sheet-head .f-icon:first-child {
+    margin-left: -10px;
+}
+
+.f-amount-box {
+    padding: 12px 0 10px;
+    text-align: center;
+}
+
+.f-amount-line {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 4px;
+    padding: 0 14px 4px;
+    border-bottom: 1.5px solid var(--surface-input-border);
+}
+
+.f-amount-line:focus-within {
+    border-bottom-color: var(--f-fill);
+}
+
+.f-amount-curr {
+    font-family: var(--font-display);
+    font-size: 28px;
+    color: var(--text-muted);
+}
+
+.f-amount-input {
+    width: 158px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 46px;
+    font-weight: 600;
+    line-height: 1;
+    text-align: center;
+    font-variant-numeric: lining-nums tabular-nums;
+    padding: 0;
+}
+
+.f-amount-input::placeholder {
+    color: var(--text-muted);
+}
+
+.f-share-note {
+    min-height: 18px;
+    margin-top: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--f-link);
+}
+
+.f-field-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.f-underline-input {
+    width: 100%;
+    padding: 9px 0;
+    border: none;
+    border-bottom: 1px solid var(--surface-input-border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 16px;
+    outline: none;
+}
+
+.f-underline-input:focus {
+    border-bottom-color: var(--f-fill);
+}
+
+.f-underline-input::placeholder {
+    color: var(--text-muted);
+}
+
+.f-chip-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.f-chip-scroll {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+}
+
+.f-chip-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+.f-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    border: 1px solid var(--surface-input-border);
+    background: transparent;
+    color: var(--text-secondary) !important;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.f-chip.is-on {
+    background: var(--f-fill);
+    border-color: var(--f-fill);
+    color: var(--f-on-fill) !important;
+}
+
+.f-chip.is-dashed {
+    border-style: dashed;
+    color: var(--f-link) !important;
+}
+
+.f-inline-box {
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--f-input-bg);
+    border: 1px solid var(--surface-input-border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.f-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.f-swatch {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.12s ease;
+}
+
+.f-swatch.is-on {
+    border-color: var(--text-primary);
+    transform: scale(1.1);
+}
+
+.f-swatch.is-sm {
+    width: 20px;
+    height: 20px;
+}
+
+.f-lines {
+    margin: 0;
+}
+
+.f-lines > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 11px 0;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 15px;
+}
+
+.f-lines dt {
+    color: var(--text-secondary);
+}
+
+.f-lines dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: lining-nums tabular-nums;
+}
+
+.f-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.f-error {
+    margin: 10px 0 0;
+    font-size: 13px;
+    color: var(--f-danger);
+}
+
+/* Trends */
+.f-tabs {
+    display: flex;
+    gap: 24px;
+    margin-top: 4px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.f-tab {
+    position: relative;
+    padding: 8px 0 10px;
+    background: none;
+    border: none;
+    font-size: 14.5px !important;
+    font-weight: 500 !important;
+    color: var(--text-muted) !important;
+    cursor: pointer;
+}
+
+.f-tab[aria-selected="true"] {
+    color: var(--text-primary) !important;
+    font-weight: 600 !important;
+}
+
+.f-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--text-primary);
+}
+
+.f-bars {
+    display: grid;
+    gap: 8px;
+    align-items: end;
+    height: 158px;
+    margin-top: 22px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.f-bar-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    height: 100%;
+    padding: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.f-bar-val {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: lining-nums tabular-nums;
+}
+
+.f-bar-col.is-active .f-bar-val {
+    color: var(--text-primary);
+    font-weight: 700;
+}
+
+.f-bar-pill {
+    width: 100%;
+    max-width: 38px;
+    border-radius: 6px 6px 0 0;
+    background: var(--f-bar-dim);
+    transition: height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s ease;
+}
+
+.f-bar-col.is-active .f-bar-pill {
+    background: var(--f-fill);
+}
+
+.f-bar-col.is-active.is-over .f-bar-pill {
+    background: var(--f-over);
+}
+
+.f-bar-ticks {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.f-bar-ticks .is-active {
+    color: var(--text-primary);
+    font-weight: 700;
+}
+
+.f-search-scroll {
+    flex: 1;
+    min-height: 140px;
+    max-height: 50vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-top: 10px;
+}
+
+.f-empty {
+    margin-top: 44px;
+}
+
+.f-empty h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 30px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+
+.f-empty p {
+    margin: 12px 0 0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+
+.f-fade-in {
+    animation: fFadeIn 0.22s ease;
+}
+
+@keyframes fFadeIn {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .f-meter > span, .f-row-bar > span, .f-bar-pill, .f-fade-in {
+        transition: none;
+        animation: none;
+    }
+}

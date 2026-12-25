@@ -1,503 +1,750 @@
-import React, { useState, useEffect, useRef, memo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-    LayoutGrid, BarChart3, Tag, Target, ShoppingCart
+    ChartNoAxesColumn,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    Plus,
+    Search,
+    SlidersHorizontal,
 } from 'lucide-react';
-import { motion, useMotionValue, useTransform, animate } from 'framer-motion';
-import ExpensesView from '../components/finances/ExpensesView';
-import AnalyticsView from '../components/finances/AnalyticsView';
-import CategoriesView from '../components/finances/CategoriesView';
-import BudgetsView from '../components/finances/BudgetsView';
-import ShoppingView from '../components/finances/ShoppingView';
+import { format } from 'date-fns';
+import useExpenseCards from '../hooks/useExpenseCards';
+import useBudgets from '../hooks/useBudgets';
+import useSupabaseData from '../hooks/useSupabaseData';
+import useFinanceData from '../hooks/useFinanceData';
+import FinanceTrends from '../components/finances/FinanceTrends';
+import {
+    BudgetBreakdownSheet,
+    BudgetFormSheet,
+    ExpenseFormSheet,
+    RecurringBillsSheet,
+    SearchExpensesSheet,
+    SettingsSheet,
+} from '../components/finances/FinanceSheets';
+import {
+    FINANCE_PALETTE,
+    buildRecentMonthKeys,
+    computeMonthStats,
+    fmtINR,
+    formatShortDate,
+    getCategoryForTx,
+    getMonthMeta,
+    groupActivityRows,
+    parseSplitDescription,
+    shiftMonthKey,
+    toLocalDateStr,
+    txMatchesBudget,
+} from '../lib/finances';
+import '../styles/finances.css';
 
-const TABS = [
-    { id: 'overview', label: 'Overview', icon: LayoutGrid },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-    { id: 'categories', label: 'Categories', icon: Tag },
-    { id: 'budgets', label: 'Budgets', icon: Target },
-    { id: 'shopping', label: 'Shopping', icon: ShoppingCart },
-];
+const PREFS_KEY = 'lt_finances_prefs';
 
-// Isolated Liquid Glass Tab Bar so dragging never re-renders heavy Finance views
-const FinancesLiquidBar = memo(({ currentActive, onSelectTab }) => {
-    const trackRef = useRef(null);
-    const rectRef = useRef(null);
-
-    const [hoveredIndex, setHoveredIndex] = useState(currentActive);
-    const [isDragging, setIsDragging] = useState(false);
-
-    // Motion value in slot units (0 .. TABS.length - 1) for 120fps zero-rerender dragging
-    const slotProgress = useMotionValue(currentActive);
-    const bubbleX = useTransform(slotProgress, (v) => `${v * 100}%`);
-
-    const pointerStateRef = useRef({
-        isPressed: false,
-        isDragging: false,
-        startX: 0,
-        startY: 0,
-        startSlot: currentActive,
-        startProgress: currentActive,
-        grabbedBubble: false,
-        hoveredSlot: currentActive,
-    });
-
-    // Animate smoothly when currentActive changes externally or via tap
-    useEffect(() => {
-        if (!pointerStateRef.current.isDragging) {
-            setHoveredIndex(currentActive);
-            pointerStateRef.current.hoveredSlot = currentActive;
-            const controls = animate(slotProgress, currentActive, {
-                type: 'spring',
-                stiffness: 450,
-                damping: 32,
-            });
-            return () => controls.stop();
-        }
-    }, [currentActive, slotProgress]);
-
-    const computeSlotFromX = (clientX) => {
-        const rect = rectRef.current || trackRef.current?.getBoundingClientRect();
-        if (!rect || !rect.width) return { slot: currentActive, raw: currentActive };
-        const numItems = TABS.length;
-        const slotWidth = rect.width / numItems;
-        const relX = clientX - rect.left;
-        const rawFloat = (relX - slotWidth / 2) / slotWidth;
-
-        let clampedFloat = rawFloat;
-        if (rawFloat < 0) {
-            clampedFloat = rawFloat * 0.12;
-        } else if (rawFloat > numItems - 1) {
-            clampedFloat = (numItems - 1) + (rawFloat - (numItems - 1)) * 0.12;
-        }
-
-        const nearestSlot = Math.max(
-            0,
-            Math.min(numItems - 1, Math.floor(relX / slotWidth))
-        );
-        return { slot: nearestSlot, raw: clampedFloat, slotWidth };
-    };
-
-    const handlePointerDown = (e) => {
-        if (e.button !== undefined && e.button !== 0) return;
-        if (!trackRef.current) return;
-
-        rectRef.current = trackRef.current.getBoundingClientRect();
-        const { slot } = computeSlotFromX(e.clientX);
-        const currentPos = slotProgress.get();
-
-        pointerStateRef.current = {
-            isPressed: true,
-            isDragging: false,
-            startX: e.clientX,
-            startY: e.clientY,
-            startSlot: slot,
-            startProgress: currentPos,
-            grabbedBubble: slot === currentActive,
-            hoveredSlot: currentActive,
+const readPrefs = () => {
+    try {
+        const raw = localStorage.getItem(PREFS_KEY);
+        if (!raw) return { outlierThreshold: 5000, includeOutliersInPace: false, hideAmounts: false };
+        const parsed = JSON.parse(raw);
+        return {
+            outlierThreshold: typeof parsed.outlierThreshold === 'number' ? parsed.outlierThreshold : 5000,
+            includeOutliersInPace: Boolean(parsed.includeOutliersInPace),
+            hideAmounts: Boolean(parsed.hideAmounts),
         };
-
-        try {
-            e.currentTarget.setPointerCapture(e.pointerId);
-        } catch (err) {}
-    };
-
-    const handlePointerMove = (e) => {
-        const state = pointerStateRef.current;
-        if (!state.isPressed) return;
-
-        const dx = e.clientX - state.startX;
-        const dy = e.clientY - state.startY;
-
-        if (!state.isDragging && Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy)) {
-            state.isDragging = true;
-            setIsDragging(true);
-            // If user started dragging from another slot, smoothly glide to finger
-            if (!state.grabbedBubble) {
-                const { raw, slot } = computeSlotFromX(e.clientX);
-                animate(slotProgress, raw, {
-                    type: 'spring',
-                    stiffness: 600,
-                    damping: 35,
-                });
-                if (slot !== state.hoveredSlot) {
-                    state.hoveredSlot = slot;
-                    setHoveredIndex(slot);
-                }
-                return;
-            }
-        }
-
-        if (state.isDragging) {
-            const rect = rectRef.current;
-            if (!rect || !rect.width) return;
-            const numItems = TABS.length;
-            const slotWidth = rect.width / numItems;
-
-            let raw;
-            if (state.grabbedBubble) {
-                // Direct 1:1 offset dragging just like the bottom nav bubble
-                raw = state.startProgress + dx / slotWidth;
-                if (raw < 0) raw = raw * 0.12;
-                else if (raw > numItems - 1) raw = (numItems - 1) + (raw - (numItems - 1)) * 0.12;
-            } else {
-                raw = computeSlotFromX(e.clientX).raw;
-            }
-
-            // Instant 120fps motion-value update — zero React re-renders!
-            slotProgress.set(raw);
-
-            const targetIdx = Math.max(0, Math.min(numItems - 1, Math.round(raw)));
-            if (targetIdx !== state.hoveredSlot) {
-                state.hoveredSlot = targetIdx;
-                setHoveredIndex(targetIdx);
-                if (navigator.vibrate) {
-                    try {
-                        navigator.vibrate(10);
-                    } catch (err) {}
-                }
-            }
-        }
-    };
-
-    const handlePointerUpOrCancel = (e) => {
-        const state = pointerStateRef.current;
-        if (!state.isPressed) return;
-
-        const wasDragging = state.isDragging;
-        state.isPressed = false;
-        state.isDragging = false;
-        setIsDragging(false);
-
-        const targetSlot = wasDragging ? state.hoveredSlot : state.startSlot;
-        setHoveredIndex(targetSlot);
-
-        // Snap the liquid pill into the target slot with spring physics
-        animate(slotProgress, targetSlot, {
-            type: 'spring',
-            stiffness: 450,
-            damping: 32,
-        });
-
-        if (targetSlot >= 0 && targetSlot < TABS.length && targetSlot !== currentActive) {
-            if (!wasDragging && navigator.vibrate) {
-                try {
-                    navigator.vibrate(6);
-                } catch (err) {}
-            }
-            onSelectTab(TABS[targetSlot].id);
-        }
-    };
-
-    const activeVisualSlot = isDragging ? hoveredIndex : currentActive;
-
-    return (
-        <div
-            className="finances-liquid-dock"
-            role="tablist"
-            aria-label="Finances sections"
-        >
-            <div
-                className="finances-dock-track"
-                ref={trackRef}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUpOrCancel}
-                onPointerCancel={handlePointerUpOrCancel}
-            >
-                {/* Hardware-Accelerated Liquid Glass Bubble */}
-                <motion.div
-                    className={`finances-liquid-bubble ${isDragging ? 'dragging' : ''}`}
-                    style={{
-                        width: `${100 / TABS.length}%`,
-                        x: bubbleX,
-                    }}
-                >
-                    <div className="finances-liquid-bubble-glass">
-                        <div className="finances-liquid-bubble-rim" />
-                    </div>
-                </motion.div>
-
-                {/* Section Tabs */}
-                {TABS.map((tab, idx) => {
-                    const isSelected = idx === activeVisualSlot;
-                    const Icon = tab.icon;
-
-                    return (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={idx === currentActive}
-                            title={tab.label}
-                            tabIndex={0}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    onSelectTab(tab.id);
-                                }
-                            }}
-                            className={`finances-nav-tab ${isSelected ? 'active' : ''}`}
-                        >
-                            <motion.div
-                                className="finances-tab-inner"
-                                animate={{
-                                    scale: isSelected ? 1.05 : 0.95,
-                                    y: isSelected ? -0.5 : 0,
-                                }}
-                                transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                            >
-                                <span className="finances-tab-icon">
-                                    <Icon
-                                        size={18}
-                                        strokeWidth={isSelected ? 2.35 : 1.85}
-                                    />
-                                </span>
-                                <span className="finances-tab-text">{tab.label}</span>
-                            </motion.div>
-                        </button>
-                    );
-                })}
-            </div>
-        </div>
-    );
-});
+    } catch {
+        return { outlierThreshold: 5000, includeOutliersInPace: false, hideAmounts: false };
+    }
+};
 
 const Finances = () => {
-    const location = useLocation();
+    const [params, setParams] = useSearchParams();
     const navigate = useNavigate();
+    const isTrends = params.get('view') === 'trends';
 
-    // Determine active tab from URL
-    const getTabFromPath = () => {
-        if (location.pathname.includes('/finances/analytics')) return 'analytics';
-        if (location.pathname.includes('/finances/categories')) return 'categories';
-        if (location.pathname.includes('/finances/budgets')) return 'budgets';
-        if (location.pathname.includes('/finances/shopping')) return 'shopping';
-        return 'overview';
-    };
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const currentMonthKey = todayStr.slice(0, 7);
 
-    const [activeTab, setActiveTab] = useState(getTabFromPath());
+    const [monthKey, setMonthKey] = useState(currentMonthKey);
+    const [prefs, setPrefs] = useState(readPrefs);
+    const [expandedMonths, setExpandedMonths] = useState({});
+    const [scrolled, setScrolled] = useState(false);
+
+    // Active sheet: null | { name: 'search' | 'breakdown' | 'budgetForm' | 'recurring' | 'expense' | 'settings', id?, expense?, budget? }
+    const [sheet, setSheet] = useState(null);
+
+    // Minimal hooks: NO useTransactions() or useRecurringExpenses() so we never pull the full transactions table
+    const {
+        cards: categories,
+        loading: cardsLoading,
+        addCard,
+        updateCard,
+        deleteCard,
+        initializeDefaults,
+    } = useExpenseCards();
+    const { budgets, addBudget, updateBudget, deleteBudget, replaceBudgets } = useBudgets();
+    const {
+        data: recurringBills,
+        insert: insertRecurring,
+        update: updateRecurring,
+        remove: removeRecurring,
+    } = useSupabaseData('recurring_expenses');
+
+    const {
+        monthRows,
+        loadingMonth,
+        monthError,
+        hasAnyExpense,
+        trendsRows,
+        loadingTrends,
+        trendsError,
+        loadTrends,
+        searchExpenses,
+        subcategories,
+        ensureSubcategories,
+        addSubcategory,
+        removeSubcategory,
+        addExpense,
+        updateExpense,
+        deleteExpense,
+    } = useFinanceData(monthKey, todayStr);
+
+    const defaultsInitRef = useRef(false);
+    useEffect(() => {
+        if (!cardsLoading && categories.length === 0 && !defaultsInitRef.current) {
+            defaultsInitRef.current = true;
+            initializeDefaults();
+        }
+    }, [cardsLoading, categories.length, initializeDefaults]);
 
     useEffect(() => {
-        setActiveTab(getTabFromPath());
-    }, [location.pathname]);
+        try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ }
+    }, [prefs]);
 
-    const handleTabChange = (tab) => {
-        setActiveTab(tab);
-        if (tab === 'overview') navigate('/finances');
-        else navigate(`/finances/${tab}`);
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, [isTrends]);
+
+    useEffect(() => {
+        const scroller = document.querySelector('.main-content-area');
+        const onScroll = () => {
+            const top = Math.max(window.scrollY || 0, scroller?.scrollTop || 0);
+            setScrolled(top > 16);
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        scroller?.addEventListener('scroll', onScroll, { passive: true });
+        return () => {
+            window.removeEventListener('scroll', onScroll);
+            scroller?.removeEventListener('scroll', onScroll);
+        };
+    }, []);
+
+    const updatePrefs = (patch) => setPrefs((p) => ({ ...p, ...patch }));
+    const closeSheet = () => setSheet(null);
+
+    const openSearch = () => { ensureSubcategories(); setSheet({ name: 'search' }); };
+    const openSettings = () => { ensureSubcategories(); setSheet({ name: 'settings' }); };
+    const openAddExpense = () => { ensureSubcategories(); setSheet({ name: 'expense', expense: null }); };
+    const openEditExpense = (tx) => { ensureSubcategories(); setSheet({ name: 'expense', expense: tx }); };
+
+    // Stats computed only from the viewed month
+    const stats = useMemo(() => computeMonthStats({
+        monthKey,
+        todayStr,
+        transactions: monthRows,
+        budgets,
+        outlierThreshold: prefs.outlierThreshold,
+        includeOutliersInPace: prefs.includeOutliersInPace,
+    }), [monthKey, todayStr, monthRows, budgets, prefs.outlierThreshold, prefs.includeOutliersInPace]);
+
+    const fixedTotal = useMemo(
+        () => recurringBills.filter((b) => b.is_active !== false).reduce((s, b) => s + (parseFloat(b.amount) || 0), 0),
+        [recurringBills],
+    );
+    const activeBillsCount = useMemo(
+        () => recurringBills.filter((b) => b.is_active !== false).length,
+        [recurringBills],
+    );
+
+    const subMap = useMemo(() => {
+        const m = new Map();
+        subcategories.forEach((s) => m.set(s.id, s.name));
+        return m;
+    }, [subcategories]);
+
+    // Last 12 months in the quick header picker dropdown
+    const pickerMonths = useMemo(() => buildRecentMonthKeys(currentMonthKey, 12).reverse(), [currentMonthKey]);
+
+    // Category CRUD wrappers
+    const handleAddCategory = useCallback(async (name, color) => {
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || name.toLowerCase();
+        return addCard(name, color || FINANCE_PALETTE[0], [slug], 'wallet', null);
+    }, [addCard]);
+
+    const handleDeleteCategory = useCallback(async (catId) => {
+        await deleteCard(catId);
+        budgets.forEach((b) => {
+            if (Array.isArray(b.category_ids) && b.category_ids.includes(catId)) {
+                updateBudget(b.id, { category_ids: b.category_ids.filter((x) => x !== catId) });
+            }
+        });
+    }, [deleteCard, budgets, updateBudget]);
+
+    const handleSaveBudget = ({ id, name, amount, categoryIds, color }) => {
+        if (id) updateBudget(id, { name, amount, category_ids: categoryIds, color });
+        else addBudget(name, amount, categoryIds, null, color);
     };
 
-    const activeIndex = TABS.findIndex(t => t.id === activeTab);
-    const currentActive = activeIndex !== -1 ? activeIndex : 0;
+    const handleAddNeedsAndWants = () => {
+        const onlyDefaultPlaceholder = budgets.length === 1 && budgets[0].id === 'default-1' && !(budgets[0].category_ids?.length);
+        if (budgets.length > 0 && !onlyDefaultPlaceholder) {
+            setSheet({ name: 'budgetForm', budget: null });
+            return;
+        }
+        const needIds = categories
+            .filter((c) => /grocer|transport|travel|fuel|health|medical|bill|util|rent/i.test(c.name))
+            .map((c) => c.id);
+        const wantIds = categories.filter((c) => !needIds.includes(c.id)).map((c) => c.id);
+        const nowIso = new Date().toISOString();
+        const base = Date.now();
+        replaceBudgets([
+            { id: `${base}-needs`, name: 'Needs', amount: 18000, category_ids: needIds, account_id: null, color: FINANCE_PALETTE[1], created_at: nowIso },
+            { id: `${base}-wants`, name: 'Wants', amount: 12000, category_ids: wantIds, account_id: null, color: FINANCE_PALETTE[5], created_at: nowIso },
+        ]);
+        openSettings();
+    };
+
+    const handleAddRecurring = async (name, amount, dayOfMonth) => {
+        await insertRecurring({
+            name,
+            amount,
+            category: 'bills',
+            day_of_month: dayOfMonth,
+            is_active: true,
+            last_processed: null,
+        });
+    };
+
+    const handleSaveExpense = async (payload) => {
+        const res = payload.id
+            ? await updateExpense(payload.id, payload)
+            : await addExpense(payload);
+        if (!res?.error && payload.dateStr) {
+            const targetMk = payload.dateStr.slice(0, 7);
+            if (!payload.id && targetMk !== monthKey && targetMk <= currentMonthKey) {
+                setMonthKey(targetMk);
+            }
+        }
+        return res;
+    };
+
+    // Trends view
+    if (isTrends) {
+        return (
+            <FinanceTrends
+                todayStr={todayStr}
+                activeMonthKey={monthKey}
+                budgetTotal={stats.budgetTotal}
+                categories={categories}
+                hideAmounts={prefs.hideAmounts}
+                trendsRows={trendsRows}
+                loadingTrends={loadingTrends}
+                trendsError={trendsError}
+                onLoadTrends={loadTrends}
+                onOpenMonth={(mk) => {
+                    setMonthKey(mk);
+                    setParams({}, { replace: true });
+                }}
+                onBack={() => (window.history.state?.idx > 0 ? navigate(-1) : setParams({}, { replace: true }))}
+            />
+        );
+    }
+
+    const { meta } = stats;
+    const isExpanded = Boolean(expandedMonths[monthKey]);
+    const shownTxs = isExpanded ? stats.expenses : (meta.isCurrent ? stats.todayTxs : []);
+    const hiddenCount = Math.max(0, stats.expenses.length - shownTxs.length);
+    const groups = groupActivityRows(shownTxs, monthKey, todayStr);
+
+    // Hero readout: Spent today (current month) or Spent in <Month> (past month)
+    const heroNum = meta.isCurrent ? stats.spentToday : stats.total;
+    const heroOverToday = meta.isCurrent && !stats.isOver && stats.safePerDay !== null && stats.spentToday > stats.safePerDay;
+    const heroIsOver = meta.isCurrent ? (stats.isOver || heroOverToday) : stats.isOver;
+    const heroLabel = meta.isCurrent ? 'spent today' : `spent in ${meta.short}`;
+    const heroSub = meta.isCurrent
+        ? (stats.budgetTotal <= 0
+            ? 'no budget set yet'
+            : stats.isOver
+                ? 'monthly budget exceeded'
+                : `of ${prefs.hideAmounts ? '₹••••' : fmtINR(stats.safePerDay)} safe today`)
+        : (stats.budgetTotal <= 0
+            ? `${stats.expenses.length} ${stats.expenses.length === 1 ? 'expense' : 'expenses'}`
+            : stats.isOver
+                ? `${prefs.hideAmounts ? '₹••••' : fmtINR(Math.abs(stats.left))} over ${prefs.hideAmounts ? '₹••••' : fmtINR(stats.budgetTotal)}`
+                : `${prefs.hideAmounts ? '₹••••' : fmtINR(stats.left)} under ${prefs.hideAmounts ? '₹••••' : fmtINR(stats.budgetTotal)}`);
+
+    const isNewcomer = !loadingMonth && hasAnyExpense === false && meta.isCurrent;
+    const defaultAddDate = meta.isCurrent ? todayStr : meta.endDateStr;
+
+    const renderTxRow = (tx) => {
+        const cat = getCategoryForTx(tx, categories);
+        const { cleanDesc, splitBetween } = parseSplitDescription(tx.description);
+        const subName = tx.subcategory_id ? subMap.get(tx.subcategory_id) : '';
+        const isBig = prefs.outlierThreshold > 0 && (parseFloat(tx.amount) || 0) >= prefs.outlierThreshold;
+
+        const parts = [cat?.name || tx.category || 'Other'];
+        if (subName) parts.push(subName);
+        parts.push(formatShortDate(toLocalDateStr(tx.date)));
+        if (splitBetween > 1) parts.push(`Between ${splitBetween}`);
+        if (isBig) parts.push('Big one-off');
+
+        return (
+            <li key={tx.id} className="f-row">
+                <button type="button" className="f-row-btn" onClick={() => openEditExpense(tx)}>
+                    <i className="f-dot" style={{ background: cat?.color || '#94a3b8' }} />
+                    <span className="f-row-main">
+                        <span className="f-row-title" style={{ fontWeight: 500, fontSize: 15 }}>
+                            {cleanDesc || tx.description}
+                        </span>
+                        <span className="f-row-sub">{parts.join(' · ')}</span>
+                    </span>
+                    <span className={`f-row-end ${prefs.hideAmounts ? 'f-blur' : ''}`}>
+                        <b>{fmtINR(tx.amount)}</b>
+                    </span>
+                </button>
+            </li>
+        );
+    };
 
     return (
-        <div className="page-container finances-hub" style={{ position: 'relative' }}>
-            {/* Header */}
-            <header className="finances-header" style={{ marginBottom: '18px' }}>
-                <div>
-                    <h1 style={{ fontSize: '28px', fontWeight: '800', margin: 0, letterSpacing: '-0.5px' }}>
-                        Finances
-                    </h1>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: '3px 0 0 0' }}>
-                        Track, forecast, and optimize your wealth
-                    </p>
-                </div>
+        <div className="f-page f-fade-in">
+            {/* Sticky Quiet Top Bar — + Add stays cleanly pinned at the top right */}
+            <header className={`f-top ${scrolled ? 'is-scrolled' : ''}`}>
+                <label className="f-month" aria-label="Choose month">
+                    <h1>{meta.label}</h1>
+                    <ChevronDown size={17} />
+                    <select
+                        value={pickerMonths.includes(monthKey) ? monthKey : ''}
+                        onChange={(e) => { if (e.target.value) setMonthKey(e.target.value); }}
+                        aria-label="Select month"
+                    >
+                        {!pickerMonths.includes(monthKey) && (
+                            <option value="">{meta.label} {meta.year}</option>
+                        )}
+                        {pickerMonths.map((mk) => {
+                            const m = getMonthMeta(mk, todayStr);
+                            return (
+                                <option key={mk} value={mk}>
+                                    {m.label} {m.year}
+                                </option>
+                            );
+                        })}
+                    </select>
+                </label>
+
+                <button
+                    type="button"
+                    className="f-icon is-step"
+                    onClick={() => setMonthKey((k) => shiftMonthKey(k, -1))}
+                    aria-label="Previous month"
+                >
+                    <ChevronLeft size={20} />
+                </button>
+                {!meta.isCurrent && (
+                    <button
+                        type="button"
+                        className="f-icon is-step"
+                        onClick={() => setMonthKey((k) => {
+                            const next = shiftMonthKey(k, 1);
+                            return next <= currentMonthKey ? next : k;
+                        })}
+                        aria-label="Next month"
+                    >
+                        <ChevronRight size={19} />
+                    </button>
+                )}
+
+                <span className="f-top-space" />
+
+                <button type="button" className="f-icon" onClick={openSearch} aria-label="Search all expenses" title="Search all months">
+                    <Search size={18} />
+                </button>
+                <button type="button" className="f-icon" onClick={() => setParams({ view: 'trends' })} aria-label="Trends" title="Trends">
+                    <ChartNoAxesColumn size={19} />
+                </button>
+                <button type="button" className="f-icon" onClick={openSettings} aria-label="Settings" title="Settings & categories">
+                    <SlidersHorizontal size={18} />
+                </button>
+                <button type="button" className="f-icon is-add" onClick={openAddExpense} aria-label="Add expense" title="Add expense">
+                    <Plus size={20} />
+                </button>
             </header>
 
-            {/* Isolated 120fps Apple Liquid Glass Segmented Tab Bar */}
-            <FinancesLiquidBar
-                currentActive={currentActive}
-                onSelectTab={handleTabChange}
+            {isNewcomer ? (
+                <>
+                    <div className="f-empty">
+                        <h2>Know where your money goes.</h2>
+                        <p>
+                            Set a simple budget — like Needs and Wants — or just log your first expense. Trends and older history stay out of the way until you ask.
+                        </p>
+                        <div style={{ marginTop: 26, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            <button type="button" className="f-btn is-wide" onClick={handleAddNeedsAndWants}>
+                                Set up Needs &amp; Wants budgets
+                            </button>
+                            <button type="button" className="f-btn is-wide is-outline" onClick={openAddExpense}>
+                                Log your first expense
+                            </button>
+                        </div>
+                    </div>
+
+                    <section className="f-band" style={{ marginTop: 32 }}>
+                        <h2 className="f-sec-title" style={{ marginBottom: 6 }}>Built to stay fast &amp; calm</h2>
+                        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+                            Fixed bills stay separate from daily spending, and older transactions only load when you tap to view them.
+                        </p>
+                    </section>
+                </>
+            ) : (
+                <>
+                    {!meta.isCurrent && (
+                        <button type="button" className="f-back-link" onClick={() => setMonthKey(currentMonthKey)}>
+                            Back to {getMonthMeta(currentMonthKey, todayStr).label}
+                        </button>
+                    )}
+
+                    {/* Hero: Spent today + Monthly budget progress bar */}
+                    <button
+                        type="button"
+                        className={`f-hero ${heroIsOver ? 'is-over' : ''}`}
+                        onClick={() => setSheet({ name: 'breakdown' })}
+                    >
+                        <span className="f-hero-top">
+                            <span className={`f-hero-num ${prefs.hideAmounts ? 'f-blur' : ''}`}>
+                                {fmtINR(heroNum)}
+                            </span>
+                            <span className="f-hero-label">
+                                {heroLabel}
+                                <small className={prefs.hideAmounts ? 'f-blur' : ''}>{heroSub}</small>
+                            </span>
+                        </span>
+
+                        {stats.budgetTotal > 0 && (
+                            <span className={`f-meter ${stats.isOver ? 'is-over' : ''}`}>
+                                <span style={{ width: `${stats.pct}%` }} />
+                                {meta.isCurrent && (
+                                    <i
+                                        className="f-pace-tick"
+                                        style={{ left: `${stats.expectedPacePct}%` }}
+                                        title={`Today (${Math.round(stats.expectedPacePct)}% through ${meta.label})`}
+                                    />
+                                )}
+                            </span>
+                        )}
+                    </button>
+
+                    {monthError && <p className="f-error">{monthError}</p>}
+
+                    {stats.statusText && (
+                        <p className={`f-status ${stats.statusTone === 'over' ? 'is-over' : stats.statusTone === 'good' ? 'is-good' : ''} ${prefs.hideAmounts ? 'f-blur' : ''}`}>
+                            {stats.statusText}
+                        </p>
+                    )}
+
+                    {/* 3-Column Strip */}
+                    <button type="button" className="f-stats" onClick={() => setSheet({ name: 'breakdown' })}>
+                        {meta.isCurrent ? (
+                            <>
+                                <span>
+                                    <b className={`${stats.isOver ? 'is-over' : ''} ${prefs.hideAmounts ? 'f-blur' : ''}`}>
+                                        {stats.budgetTotal > 0 ? fmtINR(Math.abs(stats.left)) : '—'}
+                                    </b>
+                                    <small>{stats.isOver ? 'Over budget' : 'Left to spend'}</small>
+                                </span>
+                                <span>
+                                    <b className={prefs.hideAmounts ? 'f-blur' : ''}>
+                                        {stats.budgetTotal > 0 ? (stats.isOver ? '₹0' : fmtINR(stats.safePerDay)) : fmtINR(stats.dailyPace)}
+                                    </b>
+                                    <small>{stats.budgetTotal > 0 ? 'Safe per day' : 'Spent a day'}</small>
+                                </span>
+                                <span>
+                                    <b>{stats.remainingDays} {stats.remainingDays === 1 ? 'day' : 'days'}</b>
+                                    <small>Left in {meta.short}</small>
+                                </span>
+                            </>
+                        ) : (
+                            <>
+                                <span>
+                                    <b className={prefs.hideAmounts ? 'f-blur' : ''}>{fmtINR(stats.dailyPace)}</b>
+                                    <small>Spent a day</small>
+                                </span>
+                                <span>
+                                    <b className={prefs.hideAmounts ? 'f-blur' : ''}>{fmtINR(stats.total + fixedTotal)}</b>
+                                    <small>Incl. fixed bills</small>
+                                </span>
+                                <span>
+                                    <b>{meta.days} days</b>
+                                    <small>In {meta.short}</small>
+                                </span>
+                            </>
+                        )}
+                    </button>
+
+                    {stats.bigOneOffs.length > 0 && (
+                        <div className="f-outlier-line">
+                            <span>
+                                {stats.bigOneOffs.length} big {stats.bigOneOffs.length === 1 ? 'one-off' : 'one-offs'} (
+                                <span className={prefs.hideAmounts ? 'f-blur' : ''}>{fmtINR(stats.bigSum)}</span>)
+                                {' '}{prefs.includeOutliersInPace ? 'included in' : 'excluded from'} daily pace
+                            </span>
+                            <button
+                                type="button"
+                                className="f-link-inline"
+                                onClick={() => updatePrefs({ includeOutliersInPace: !prefs.includeOutliersInPace })}
+                            >
+                                {prefs.includeOutliersInPace ? 'Exclude' : 'Include'}
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Soft Band 1: Multiple Budgets (Needs, Wants, etc.) + Fixed bills */}
+                    <section className="f-band" aria-label="Budgets">
+                        <div className="f-band-head">
+                            <h2 className="f-sec-title">Budgets</h2>
+                            <button
+                                type="button"
+                                className="f-link-inline"
+                                onClick={() => setSheet({ name: 'budgetForm', budget: null })}
+                            >
+                                + Add budget
+                            </button>
+                        </div>
+
+                        <ul className="f-list">
+                            {budgets.length === 0 ? (
+                                <li className="f-row" style={{ padding: '8px 0' }}>
+                                    <span style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>
+                                        No budgets set yet.{' '}
+                                        <button type="button" className="f-link-inline" onClick={handleAddNeedsAndWants}>
+                                            Add Needs &amp; Wants
+                                        </button>
+                                    </span>
+                                </li>
+                            ) : (
+                                budgets.map((b, idx) => {
+                                    const spent = stats.expenses
+                                        .filter((t) => txMatchesBudget(t, b, categories))
+                                        .reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
+                                    const limit = parseFloat(b.amount) || 0;
+                                    const rem = limit - spent;
+                                    const over = limit > 0 && rem < 0;
+                                    const pct = limit > 0 ? Math.min(100, (spent / limit) * 100) : 0;
+                                    const color = b.color || FINANCE_PALETTE[idx % FINANCE_PALETTE.length];
+                                    const linkedNames = (b.category_ids || [])
+                                        .map((cid) => categories.find((c) => c.id === cid)?.name?.split(' ')[0])
+                                        .filter(Boolean)
+                                        .join(', ');
+
+                                    return (
+                                        <li key={b.id} className="f-row">
+                                            <button
+                                                type="button"
+                                                className="f-row-btn"
+                                                onClick={() => setSheet({ name: 'budgetForm', budget: b })}
+                                            >
+                                                <span className="f-row-main">
+                                                    <span className="f-row-title-line">
+                                                        <i className="f-dot" style={{ background: color }} />
+                                                        <span className="f-row-title">{b.name}</span>
+                                                    </span>
+                                                    <span className="f-row-bar">
+                                                        <span style={{ width: `${pct}%`, background: over ? 'var(--f-over)' : color }} />
+                                                    </span>
+                                                    <span className="f-row-sub">
+                                                        {linkedNames || 'All daily expenses'}
+                                                    </span>
+                                                </span>
+                                                <span className={`f-row-end ${prefs.hideAmounts ? 'f-blur' : ''}`}>
+                                                    <b className={over ? 'is-over' : ''}>
+                                                        {over ? `${fmtINR(Math.abs(rem))} over` : `${fmtINR(rem)} left`}
+                                                    </b>
+                                                    <small>of {fmtINR(limit)}</small>
+                                                </span>
+                                            </button>
+                                        </li>
+                                    );
+                                })
+                            )}
+
+                            <li className="f-row">
+                                <button
+                                    type="button"
+                                    className="f-row-btn"
+                                    onClick={() => setSheet({ name: 'recurring' })}
+                                >
+                                    <span className="f-row-main">
+                                        <span className="f-row-title is-soft">Fixed bills &amp; subscriptions</span>
+                                        <span className="f-row-sub">{activeBillsCount} monthly · tracked separately</span>
+                                    </span>
+                                    <span className="f-row-end-inline">
+                                        <span className={prefs.hideAmounts ? 'f-blur' : ''}>{fmtINR(fixedTotal)}</span>
+                                        <ChevronRight size={16} />
+                                    </span>
+                                </button>
+                            </li>
+                        </ul>
+                    </section>
+
+                    {/* Soft Band 2: Activity (single clean Show/Hide toggle + Search all) */}
+                    <section className="f-band" aria-label="Activity">
+                        <div className="f-band-head">
+                            <h2 className="f-sec-title">
+                                {meta.isCurrent && !isExpanded ? 'Today' : `${meta.label} activity`}
+                            </h2>
+                            <button type="button" className="f-link-inline" onClick={openSearch}>
+                                Search all
+                            </button>
+                        </div>
+
+                        {loadingMonth && monthRows.length === 0 ? (
+                            <p style={{ margin: '12px 0', fontSize: 13.5, color: 'var(--text-muted)', textAlign: 'center' }}>
+                                Loading {meta.label}…
+                            </p>
+                        ) : shownTxs.length === 0 ? (
+                            <div style={{ padding: '10px 0 4px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-muted)' }}>
+                                    {stats.expenses.length === 0
+                                        ? `No expenses logged in ${meta.label}.`
+                                        : meta.isCurrent
+                                            ? 'Nothing spent today yet.'
+                                            : `${meta.label} has ${stats.expenses.length} ${stats.expenses.length === 1 ? 'entry' : 'entries'} — not shown until you open them.`}
+                                </p>
+                                {stats.expenses.length > 0 && (
+                                    <button
+                                        type="button"
+                                        className="f-btn is-soft is-wide"
+                                        onClick={() => setExpandedMonths((m) => ({ ...m, [monthKey]: true }))}
+                                    >
+                                        {meta.isCurrent
+                                            ? `Show earlier in ${meta.label} (${hiddenCount})`
+                                            : `Show ${meta.label} activity (${stats.expenses.length})`}
+                                    </button>
+                                )}
+                            </div>
+                        ) : (
+                            <>
+                                {groups.map((g) => (
+                                    <div key={g.title}>
+                                        {(isExpanded || !meta.isCurrent) && (
+                                            <div className="f-group-head">
+                                                <span>{g.title}</span>
+                                                <span className={prefs.hideAmounts ? 'f-blur' : ''}>{fmtINR(g.total)}</span>
+                                            </div>
+                                        )}
+                                        <ul className="f-list">
+                                            {g.items.map(renderTxRow)}
+                                        </ul>
+                                    </div>
+                                ))}
+
+                                {hiddenCount > 0 ? (
+                                    <div className="f-activity-footer">
+                                        <button
+                                            type="button"
+                                            className="f-btn is-soft is-wide"
+                                            onClick={() => setExpandedMonths((m) => ({ ...m, [monthKey]: true }))}
+                                        >
+                                            Show earlier in {meta.label} ({hiddenCount})
+                                        </button>
+                                    </div>
+                                ) : isExpanded ? (
+                                    <div className="f-activity-footer">
+                                        <button
+                                            type="button"
+                                            className="f-activity-hide"
+                                            onClick={() => setExpandedMonths((m) => ({ ...m, [monthKey]: false }))}
+                                        >
+                                            {meta.isCurrent ? 'Show today only' : `Hide ${meta.label} activity`}
+                                        </button>
+                                    </div>
+                                ) : null}
+                            </>
+                        )}
+                    </section>
+                </>
+            )}
+
+            {/* Sheets */}
+            <SearchExpensesSheet
+                isOpen={sheet?.name === 'search'}
+                onClose={closeSheet}
+                todayStr={todayStr}
+                categories={categories}
+                subcategories={subcategories}
+                hideAmounts={prefs.hideAmounts}
+                outlierThreshold={prefs.outlierThreshold}
+                onSearch={searchExpenses}
+                onEditExpense={openEditExpense}
             />
 
-            {/* Tab Views */}
-            <div className="tab-content-wrapper" style={{ animation: 'fadeIn 0.35s ease' }}>
-                {activeTab === 'overview' && <ExpensesView />}
-                {activeTab === 'analytics' && <AnalyticsView />}
-                {activeTab === 'categories' && <CategoriesView />}
-                {activeTab === 'budgets' && <BudgetsView />}
-                {activeTab === 'shopping' && <ShoppingView />}
-            </div>
+            <BudgetBreakdownSheet
+                isOpen={sheet?.name === 'breakdown'}
+                onClose={closeSheet}
+                stats={stats}
+                fixedTotal={fixedTotal}
+                outlierThreshold={prefs.outlierThreshold}
+                includeOutliersInPace={prefs.includeOutliersInPace}
+                hideAmounts={prefs.hideAmounts}
+                onOpenSettings={openSettings}
+            />
 
-            <style>{`
-                @keyframes fadeIn {
-                    from { opacity: 0; transform: translateY(8px); }
-                    to { opacity: 1; transform: translateY(0); }
-                }
+            <BudgetFormSheet
+                isOpen={sheet?.name === 'budgetForm'}
+                onClose={closeSheet}
+                budget={sheet?.budget || null}
+                categories={categories}
+                canDelete={budgets.length > 0}
+                onSave={handleSaveBudget}
+                onDelete={deleteBudget}
+            />
 
-                .finances-liquid-dock {
-                    position: sticky;
-                    top: 70px;
-                    z-index: 85;
-                    height: 52px;
-                    padding: 4px;
-                    margin-bottom: 22px;
-                    border-radius: 9999px;
-                    background: var(--apple-dock-bg, rgba(22, 22, 34, 0.52));
-                    backdrop-filter: blur(28px) saturate(190%);
-                    -webkit-backdrop-filter: blur(28px) saturate(190%);
-                    box-shadow: var(--apple-dock-shadow,
-                        inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
-                        0 12px 28px -6px rgba(0, 0, 0, 0.45),
-                        0 4px 12px -2px rgba(0, 0, 0, 0.25)
-                    );
-                    user-select: none;
-                    -webkit-user-select: none;
-                    touch-action: pan-y;
-                    transform: translateZ(0);
-                }
+            <RecurringBillsSheet
+                isOpen={sheet?.name === 'recurring'}
+                onClose={closeSheet}
+                bills={recurringBills}
+                hideAmounts={prefs.hideAmounts}
+                onAdd={handleAddRecurring}
+                onToggleActive={(id, active) => updateRecurring(id, { is_active: active })}
+                onDelete={(id) => removeRecurring(id)}
+            />
 
-                /* 1px Fresnel Specular Rim Border */
-                .finances-liquid-dock::before {
-                    content: '';
-                    position: absolute;
-                    inset: 0;
-                    border-radius: inherit;
-                    padding: 1px;
-                    background: var(--apple-dock-rim, linear-gradient(
-                        135deg,
-                        rgba(255, 255, 255, 0.32) 0%,
-                        rgba(255, 255, 255, 0.08) 50%,
-                        rgba(255, 255, 255, 0.22) 100%
-                    ));
-                    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-                    -webkit-mask-composite: xor;
-                    mask-composite: exclude;
-                    pointer-events: none;
-                    z-index: 3;
-                }
+            <ExpenseFormSheet
+                isOpen={sheet?.name === 'expense'}
+                onClose={closeSheet}
+                expense={sheet?.expense || null}
+                todayStr={todayStr}
+                defaultDateStr={defaultAddDate}
+                categories={categories}
+                subcategories={subcategories}
+                onAddCategory={handleAddCategory}
+                onAddSubcategory={addSubcategory}
+                onSave={handleSaveExpense}
+                onDelete={deleteExpense}
+            />
 
-                .finances-dock-track {
-                    position: relative;
-                    display: grid;
-                    grid-template-columns: repeat(5, minmax(0, 1fr));
-                    align-items: center;
-                    width: 100%;
-                    height: 100%;
-                    border-radius: 9999px;
-                    cursor: grab;
-                    touch-action: none;
-                }
-
-                .finances-dock-track:active {
-                    cursor: grabbing;
-                }
-
-                .finances-liquid-bubble {
-                    position: absolute;
-                    top: 0;
-                    bottom: 0;
-                    left: 0;
-                    height: 100%;
-                    z-index: 1;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    padding: 1px 2px;
-                    pointer-events: none;
-                    box-sizing: border-box;
-                    will-change: transform;
-                }
-
-                .finances-liquid-bubble-glass {
-                    position: relative;
-                    width: 100%;
-                    height: 100%;
-                    border-radius: 9999px;
-                    background: var(--apple-lens-bg, rgba(255, 255, 255, 0.12));
-                    box-shadow: var(--apple-lens-shadow,
-                        inset 0 1px 0 0 rgba(255, 255, 255, 0.35),
-                        0 4px 16px -2px rgba(0, 0, 0, 0.38)
-                    );
-                    transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-                }
-
-                .finances-liquid-bubble.dragging .finances-liquid-bubble-glass {
-                    transform: scale(1.05);
-                    background: rgba(255, 255, 255, 0.18);
-                }
-
-                .theme-light .finances-liquid-bubble.dragging .finances-liquid-bubble-glass {
-                    background: rgba(255, 255, 255, 0.9);
-                }
-
-                .finances-liquid-bubble-rim {
-                    position: absolute;
-                    inset: 0;
-                    border-radius: inherit;
-                    padding: 1px;
-                    background: var(--apple-lens-rim, linear-gradient(
-                        135deg,
-                        rgba(255, 255, 255, 0.48) 0%,
-                        rgba(255, 255, 255, 0.12) 50%,
-                        rgba(255, 255, 255, 0.32) 100%
-                    ));
-                    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-                    -webkit-mask-composite: xor;
-                    mask-composite: exclude;
-                    pointer-events: none;
-                }
-
-                .finances-nav-tab {
-                    position: relative;
-                    flex: 1;
-                    height: 100%;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    border: none;
-                    background: transparent;
-                    color: var(--apple-tab-inactive, rgba(226, 232, 240, 0.56));
-                    font-size: 13px;
-                    font-weight: 600;
-                    padding: 0 10px;
-                    cursor: pointer;
-                    white-space: nowrap;
-                    z-index: 2;
-                    pointer-events: none;
-                    -webkit-tap-highlight-color: transparent;
-                    transition: color 0.2s ease;
-                }
-
-                .finances-nav-tab:active {
-                    transform: none !important;
-                }
-
-                .finances-nav-tab.active {
-                    color: var(--apple-tab-active, #ffffff);
-                    font-weight: 700;
-                }
-
-                .finances-tab-inner {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 7px;
-                    pointer-events: none;
-                }
-
-                .finances-tab-icon {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    transition: color 0.2s ease, filter 0.25s ease;
-                }
-
-                .finances-nav-tab.active .finances-tab-icon {
-                    color: var(--apple-tab-icon-active, #ffffff);
-                    filter: drop-shadow(0 2px 8px var(--apple-tab-glow, rgba(168, 85, 247, 0.45)));
-                }
-
-                @media (max-width: 640px) {
-                    .finances-tab-text {
-                        display: none !important;
-                    }
-                    .finances-nav-tab {
-                        padding: 0 6px !important;
-                        min-width: unset !important;
-                    }
-                }
-            `}</style>
+            <SettingsSheet
+                isOpen={sheet?.name === 'settings'}
+                onClose={closeSheet}
+                categories={categories}
+                subcategories={subcategories}
+                outlierThreshold={prefs.outlierThreshold}
+                hideAmounts={prefs.hideAmounts}
+                onChangeThreshold={(val) => updatePrefs({ outlierThreshold: val })}
+                onToggleHideAmounts={() => updatePrefs({ hideAmounts: !prefs.hideAmounts })}
+                onAddCategory={handleAddCategory}
+                onUpdateCategory={(id, updates) => updateCard(id, updates)}
+                onDeleteCategory={handleDeleteCategory}
+                onAddSubcategory={addSubcategory}
+                onDeleteSubcategory={removeSubcategory}
+            />
         </div>
     );
 };
