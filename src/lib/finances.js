@@ -1,13 +1,48 @@
 import { format, parseISO, startOfMonth, endOfMonth, subMonths, addMonths, subDays, getDate, getDaysInMonth, getDay } from 'date-fns';
 
 export const FINANCE_PALETTE = [
-    '#3b566f', // indigo
-    '#5d7a4a', // moss
-    '#a8741f', // ochre
-    '#4c8782', // celadon
-    '#96536c', // plum
-    '#bd5f2b', // persimmon
+    'cat-1',
+    'cat-2',
+    'cat-3',
+    'cat-4',
+    'cat-5',
+    'cat-6',
 ];
+
+const LEGACY_HEX_TO_KEY = {
+    '#3b566f': 'cat-1',
+    '#5d7a4a': 'cat-2',
+    '#a8741f': 'cat-3',
+    '#4c8782': 'cat-4',
+    '#96536c': 'cat-5',
+    '#bd5f2b': 'cat-6',
+};
+
+export const resolveFinanceColor = (value, fallbackIdx = null) => {
+    if (typeof value === 'string') {
+        const trimmed = value.trim().toLowerCase();
+        if (/^cat-[1-6]$/.test(trimmed)) return `var(--f-${trimmed})`;
+        if (LEGACY_HEX_TO_KEY[trimmed]) return `var(--f-${LEGACY_HEX_TO_KEY[trimmed]})`;
+        if (trimmed.startsWith('var(') || trimmed.startsWith('#') || trimmed.startsWith('rgb')) {
+            return value;
+        }
+    }
+    if (fallbackIdx !== null && fallbackIdx !== undefined) {
+        return `var(--f-cat-${(Math.abs(fallbackIdx) % 6) + 1})`;
+    }
+    return 'var(--f-fill)';
+};
+
+const PALETTE_HEX_MAP = {
+    'cat-1': '#6366f1',
+    'cat-2': '#10b981',
+    'cat-3': '#f59e0b',
+    'cat-4': '#06b6d4',
+    'cat-5': '#a855f7',
+    'cat-6': '#f97316',
+};
+
+export const toCategoryHex = (value) => PALETTE_HEX_MAP[value] || value || '#6366f1';
 
 export const fmtINR = (value) => `₹${Math.round(Math.abs(Number(value) || 0)).toLocaleString('en-IN')}`;
 
