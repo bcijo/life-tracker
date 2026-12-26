@@ -257,18 +257,16 @@ const Finances = () => {
     const heroNum = meta.isCurrent ? stats.spentToday : stats.total;
     const heroOverToday = meta.isCurrent && !stats.isOver && stats.safePerDay !== null && stats.spentToday > stats.safePerDay;
     const heroIsOver = meta.isCurrent ? (stats.isOver || heroOverToday) : stats.isOver;
-    const heroLabel = meta.isCurrent ? 'spent today' : `spent in ${meta.short}`;
+    const heroLabel = meta.isCurrent ? 'today' : `in ${meta.short}`;
+    const maskedTotal = prefs.hideAmounts ? '₹••••' : fmtINR(stats.total);
+    const maskedCap = prefs.hideAmounts ? '₹••••' : fmtINR(stats.budgetTotal);
     const heroSub = meta.isCurrent
         ? (stats.budgetTotal <= 0
-            ? 'no budget set yet'
-            : stats.isOver
-                ? 'monthly budget exceeded'
-                : `of ${prefs.hideAmounts ? '₹••••' : fmtINR(stats.safePerDay)} safe today`)
+            ? `${maskedTotal} this month`
+            : `${maskedTotal} of ${maskedCap}`)
         : (stats.budgetTotal <= 0
-            ? `${stats.expenses.length} ${stats.expenses.length === 1 ? 'expense' : 'expenses'}`
-            : stats.isOver
-                ? `${prefs.hideAmounts ? '₹••••' : fmtINR(Math.abs(stats.left))} over ${prefs.hideAmounts ? '₹••••' : fmtINR(stats.budgetTotal)}`
-                : `${prefs.hideAmounts ? '₹••••' : fmtINR(stats.left)} under ${prefs.hideAmounts ? '₹••••' : fmtINR(stats.budgetTotal)}`);
+            ? `${stats.expenses.length} ${stats.expenses.length === 1 ? 'entry' : 'entries'}`
+            : `of ${maskedCap}`);
 
     const isNewcomer = !loadingMonth && hasAnyExpense === false && meta.isCurrent;
     const defaultAddDate = meta.isCurrent ? todayStr : meta.endDateStr;
@@ -445,13 +443,13 @@ const Finances = () => {
                                     <b className={`${stats.isOver ? 'is-over' : ''} ${prefs.hideAmounts ? 'f-blur' : ''}`}>
                                         {stats.budgetTotal > 0 ? fmtINR(Math.abs(stats.left)) : '—'}
                                     </b>
-                                    <small>{stats.isOver ? 'Over budget' : 'Left to spend'}</small>
+                                    <small>{stats.isOver ? 'Over' : 'Left'}</small>
                                 </span>
                                 <span>
                                     <b className={prefs.hideAmounts ? 'f-blur' : ''}>
                                         {stats.budgetTotal > 0 ? (stats.isOver ? '₹0' : fmtINR(stats.safePerDay)) : fmtINR(stats.dailyPace)}
                                     </b>
-                                    <small>{stats.budgetTotal > 0 ? 'Safe per day' : 'Spent a day'}</small>
+                                    <small>{stats.budgetTotal > 0 ? 'Safe / day' : 'Per day'}</small>
                                 </span>
                                 <span>
                                     <b>{stats.remainingDays} {stats.remainingDays === 1 ? 'day' : 'days'}</b>
@@ -462,11 +460,11 @@ const Finances = () => {
                             <>
                                 <span>
                                     <b className={prefs.hideAmounts ? 'f-blur' : ''}>{fmtINR(stats.dailyPace)}</b>
-                                    <small>Spent a day</small>
+                                    <small>Per day</small>
                                 </span>
                                 <span>
                                     <b className={prefs.hideAmounts ? 'f-blur' : ''}>{fmtINR(stats.total + fixedTotal)}</b>
-                                    <small>Incl. fixed bills</small>
+                                    <small>With fixed</small>
                                 </span>
                                 <span>
                                     <b>{meta.days} days</b>
@@ -479,9 +477,9 @@ const Finances = () => {
                     {stats.bigOneOffs.length > 0 && (
                         <div className="f-outlier-line">
                             <span>
-                                {stats.bigOneOffs.length} big {stats.bigOneOffs.length === 1 ? 'one-off' : 'one-offs'} (
-                                <span className={prefs.hideAmounts ? 'f-blur' : ''}>{fmtINR(stats.bigSum)}</span>)
-                                {' '}{prefs.includeOutliersInPace ? 'included in' : 'excluded from'} daily pace
+                                {stats.bigOneOffs.length} {stats.bigOneOffs.length === 1 ? 'one-off' : 'one-offs'} ·{' '}
+                                <span className={prefs.hideAmounts ? 'f-blur' : ''}>{fmtINR(stats.bigSum)}</span>{' '}
+                                {prefs.includeOutliersInPace ? 'incl.' : 'excl.'}
                             </span>
                             <button
                                 type="button"
@@ -502,7 +500,7 @@ const Finances = () => {
                                 className="f-link-inline"
                                 onClick={() => setSheet({ name: 'budgetForm', budget: null })}
                             >
-                                + Add budget
+                                + Add
                             </button>
                         </div>
 
@@ -510,7 +508,7 @@ const Finances = () => {
                             {budgets.length === 0 ? (
                                 <li className="f-row" style={{ padding: '8px 0' }}>
                                     <span style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>
-                                        No budgets set yet.{' '}
+                                        None yet.{' '}
                                         <button type="button" className="f-link-inline" onClick={handleAddNeedsAndWants}>
                                             Add Needs &amp; Wants
                                         </button>
@@ -524,12 +522,14 @@ const Finances = () => {
                                     const limit = parseFloat(b.amount) || 0;
                                     const rem = limit - spent;
                                     const over = limit > 0 && rem < 0;
-                                    const pct = limit > 0 ? Math.min(100, (spent / limit) * 100) : 0;
+                                    const pctRaw = limit > 0 ? Math.round((spent / limit) * 100) : 0;
+                                    const pct = Math.min(100, pctRaw);
                                     const color = resolveFinanceColor(b.color, idx);
                                     const linkedNames = (b.category_ids || [])
                                         .map((cid) => categories.find((c) => c.id === cid)?.name?.split(' ')[0])
                                         .filter(Boolean)
                                         .join(', ');
+                                    const isSingleCatchAll = budgets.length === 1 && !(b.category_ids?.length);
 
                                     return (
                                         <li key={b.id} className="f-row">
@@ -547,14 +547,23 @@ const Finances = () => {
                                                         <span style={{ width: `${pct}%`, background: over ? 'var(--f-over)' : color }} />
                                                     </span>
                                                     <span className="f-row-sub">
-                                                        {linkedNames || 'All daily expenses'}
+                                                        {linkedNames || 'All expenses'}
                                                     </span>
                                                 </span>
                                                 <span className={`f-row-end ${prefs.hideAmounts ? 'f-blur' : ''}`}>
-                                                    <b className={over ? 'is-over' : ''}>
-                                                        {over ? `${fmtINR(Math.abs(rem))} over` : `${fmtINR(rem)} left`}
-                                                    </b>
-                                                    <small>of {fmtINR(limit)}</small>
+                                                    {isSingleCatchAll ? (
+                                                        <>
+                                                            <b className={over ? 'is-over' : ''}>{pctRaw}%</b>
+                                                            <small>used</small>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <b className={over ? 'is-over' : ''}>
+                                                                {over ? `${fmtINR(Math.abs(rem))} over` : `${fmtINR(rem)} left`}
+                                                            </b>
+                                                            <small>of {fmtINR(limit)}</small>
+                                                        </>
+                                                    )}
                                                 </span>
                                             </button>
                                         </li>
@@ -569,8 +578,8 @@ const Finances = () => {
                                     onClick={() => setSheet({ name: 'recurring' })}
                                 >
                                     <span className="f-row-main">
-                                        <span className="f-row-title is-soft">Fixed bills &amp; subscriptions</span>
-                                        <span className="f-row-sub">{activeBillsCount} monthly · tracked separately</span>
+                                        <span className="f-row-title is-soft">Fixed bills</span>
+                                        <span className="f-row-sub">{activeBillsCount} monthly</span>
                                     </span>
                                     <span className="f-row-end-inline">
                                         <span className={prefs.hideAmounts ? 'f-blur' : ''}>{fmtINR(fixedTotal)}</span>
@@ -581,30 +590,30 @@ const Finances = () => {
                         </ul>
                     </section>
 
-                    {/* Soft Band 2: Activity (single clean Show/Hide toggle + Search all) */}
+                    {/* Soft Band 2: Activity (single clean Show/Hide toggle + Search) */}
                     <section className="f-band" aria-label="Activity">
                         <div className="f-band-head">
                             <h2 className="f-sec-title">
-                                {meta.isCurrent && !isExpanded ? 'Today' : `${meta.label} activity`}
+                                {meta.isCurrent && !isExpanded ? 'Today' : meta.label}
                             </h2>
                             <button type="button" className="f-link-inline" onClick={openSearch}>
-                                Search all
+                                Search
                             </button>
                         </div>
 
                         {loadingMonth && monthRows.length === 0 ? (
-                            <p style={{ margin: '12px 0', fontSize: 13.5, color: 'var(--text-muted)', textAlign: 'center' }}>
-                                Loading {meta.label}…
+                            <p style={{ margin: '10px 0', fontSize: 13.5, color: 'var(--text-muted)', textAlign: 'center' }}>
+                                Loading…
                             </p>
                         ) : shownTxs.length === 0 ? (
-                            <div style={{ padding: '10px 0 4px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                                <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-muted)' }}>
-                                    {stats.expenses.length === 0
-                                        ? `No expenses logged in ${meta.label}.`
-                                        : meta.isCurrent
-                                            ? 'Nothing spent today yet.'
-                                            : `${meta.label} has ${stats.expenses.length} ${stats.expenses.length === 1 ? 'entry' : 'entries'} — not shown until you open them.`}
-                                </p>
+                            <div style={{ padding: '6px 0 2px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                {(stats.expenses.length === 0 || meta.isCurrent) && (
+                                    <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-muted)' }}>
+                                        {stats.expenses.length === 0
+                                            ? `No entries in ${meta.short}`
+                                            : 'No spend today'}
+                                    </p>
+                                )}
                                 {stats.expenses.length > 0 && (
                                     <button
                                         type="button"
@@ -612,8 +621,8 @@ const Finances = () => {
                                         onClick={() => setExpandedMonths((m) => ({ ...m, [monthKey]: true }))}
                                     >
                                         {meta.isCurrent
-                                            ? `Show earlier in ${meta.label} (${hiddenCount})`
-                                            : `Show ${meta.label} activity (${stats.expenses.length})`}
+                                            ? `Show earlier (${hiddenCount})`
+                                            : `Show entries (${stats.expenses.length})`}
                                     </button>
                                 )}
                             </div>
@@ -640,7 +649,7 @@ const Finances = () => {
                                             className="f-btn is-soft is-wide"
                                             onClick={() => setExpandedMonths((m) => ({ ...m, [monthKey]: true }))}
                                         >
-                                            Show earlier in {meta.label} ({hiddenCount})
+                                            Show earlier ({hiddenCount})
                                         </button>
                                     </div>
                                 ) : isExpanded ? (
@@ -650,7 +659,7 @@ const Finances = () => {
                                             className="f-activity-hide"
                                             onClick={() => setExpandedMonths((m) => ({ ...m, [monthKey]: false }))}
                                         >
-                                            {meta.isCurrent ? 'Show today only' : `Hide ${meta.label} activity`}
+                                            {meta.isCurrent ? 'Show today only' : 'Hide entries'}
                                         </button>
                                     </div>
                                 ) : null}
