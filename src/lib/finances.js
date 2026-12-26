@@ -208,26 +208,26 @@ export const computeMonthStats = ({
         if (meta.isCurrent) {
             if (isOver) {
                 statusTone = 'over';
-                statusText = `Over your monthly budget by ${fmtINR(Math.abs(left))} with ${remainingDays} ${remainingDays === 1 ? 'day' : 'days'} left.`;
+                statusText = 'Over budget';
             } else {
                 const projected = Math.round(total + dailyPace * remainingDays);
                 if (projected > budgetTotal && dailyPace > 0) {
                     const daysUntilOut = Math.max(1, Math.floor(left / dailyPace));
                     const runOutDay = Math.min(meta.days, meta.todayDay + daysUntilOut);
                     statusTone = 'over';
-                    statusText = `Ahead of pace. At ${fmtINR(dailyPace)}/day, budget runs out around ${meta.short} ${runOutDay}.`;
+                    statusText = `Pace runs out ${meta.short} ${runOutDay}`;
                 } else {
                     const surplus = budgetTotal - projected;
                     statusTone = 'good';
-                    statusText = `On track · ${fmtINR(left)} left of ${fmtINR(budgetTotal)} (about ${fmtINR(surplus)} to spare).`;
+                    statusText = surplus > 0 && surplus !== left ? `On track · ~${fmtINR(surplus)} spare` : 'On track';
                 }
             }
         } else if (isOver) {
             statusTone = 'over';
-            statusText = `Finished ${fmtINR(Math.abs(left))} over your ${fmtINR(budgetTotal)} budget.`;
+            statusText = `${fmtINR(Math.abs(left))} over budget`;
         } else {
             statusTone = 'good';
-            statusText = `Finished ${fmtINR(left)} under your ${fmtINR(budgetTotal)} budget.`;
+            statusText = `${fmtINR(left)} under budget`;
         }
     }
 
