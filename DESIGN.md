@@ -11,8 +11,9 @@ Use this guide when designing new screens and when revisiting older pages that s
 - **Calm over clever.** Strip away dashboards, decorative badges, and stats nobody checks regularly. Every element on the screen must answer a real question.
 - **One scroll, not tab soup.** Avoid nested segmented tab bars inside pages. Lead with one focused `max-width: 560px` column; move deep charts and history into a dedicated **Trends** view (opened from a quiet header icon) and secondary controls into bottom sheets.
 - **Plain human language.** Write like a thoughtful person, not a spreadsheet or banking app.
-  - Prefer *"Spent today"*, *"Left to spend"*, *"Safe per day"*, *"Fixed bills"*, *"Big one-off"*.
+  - Prefer *"Today"*, *"Left"*, *"Safe / day"*, *"Fixed bills"*, *"One-off"*.
   - Avoid jargon like *"Burn rate"*, *"Runway"*, *"Discretionary"*, *"Variance"*, or *"Divide by 2"*.
+- **Facts first, never repeat the same number.** Each figure should appear **once** in a view. Don't restate the hero amount inside the status sentence, a stat tile, and a single catch-all row below it. Prefer 2–4 word facts (`On track · ~₹882 spare`) over full sentences.
 - **Speed is a design feature.** Never load an entire month or year of records just to open a page. Show only what answers the top question upfront, and load older activity on demand.
 
 ---
